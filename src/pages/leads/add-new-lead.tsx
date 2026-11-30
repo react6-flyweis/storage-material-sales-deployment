@@ -25,7 +25,7 @@ import BusinessUnitSelector from "@/components/business-unit-selector";
 import BuildingTypeSelector from "@/components/building-type-selector";
 import InstallAddressFields from "@/components/common/install-address-fields";
 import { buildLocationString, normalizeStateCode, parseLocationFallback } from "@/lib/address";
-import { getCleanEmail, getCleanPhone } from "@/lib/chat-source";
+import { getCleanEmail, getCleanPhone, isPlaceholderName } from "@/lib/chat-source";
 
 const requiredNumber = (message: string) => z.number().min(0, message);
 
@@ -50,7 +50,9 @@ const addNewLeadSchema = z.object({
   windows: requiredNumber("Windows are required"),
   insulation: requiredNumber("Insulation is required"),
   notes: z.string().trim(),
-  // Customer contact (edit mode only). Optional; validated only when filled in.
+  // Customer name + contact (edit mode only). First name is checked on submit in edit mode.
+  firstName: z.string().trim().max(60, "Too long"),
+  lastName: z.string().trim().max(60, "Too long"),
   email: z
     .string()
     .trim()
@@ -80,6 +82,8 @@ const defaultValues: AddNewLeadFormValues = {
   windows: 0,
   insulation: 0,
   notes: "",
+  firstName: "",
+  lastName: "",
   email: "",
   countryCode: "+1",
   phone: "",
@@ -141,7 +145,11 @@ export default function AddNewLead() {
         windows: lead.numWindows || 0,
         insulation: lead.numInsulation || 0,
         notes: lead.notes || "",
-        // Never prefill legacy Messenger placeholder contact values.
+        // Never prefill legacy Messenger placeholder name / contact values.
+        firstName: isPlaceholderName(detail.customer?.firstName)
+          ? ""
+          : (detail.customer?.firstName ?? ""),
+        lastName: detail.customer?.lastName ?? "",
         email: getCleanEmail(detail.customer?.email),
         countryCode: getCleanPhone(detail.customer?.phone)?.countryCode || "+1",
         phone: getCleanPhone(detail.customer?.phone)?.number || "",
@@ -150,6 +158,11 @@ export default function AddNewLead() {
   }, [isEditMode, detail, reset]);
 
   const onSubmit = async (values: AddNewLeadFormValues) => {
+    if (isEditMode && !values.firstName) {
+      setError("firstName", { message: "First name is required" });
+      return;
+    }
+
     const compiledLocation = buildLocationString({
       line1: values.addressLine1,
       city: values.city,
@@ -191,7 +204,14 @@ export default function AddNewLead() {
       leadStatus: detail?.lead.lifecycleStatus || "initial_contact",
       // Contact is only editable on edit; blank values leave the saved contact unchanged.
       ...(isEditMode
-        ? { email: values.email, phone: values.phone, countryCode: values.countryCode }
+        ? {
+            firstName: values.firstName,
+            // "" clears the last name.
+            lastName: values.lastName,
+            email: values.email,
+            phone: values.phone,
+            countryCode: values.countryCode,
+          }
         : {}),
     };
 
@@ -208,14 +228,18 @@ export default function AddNewLead() {
       const errorMessage =
         getApiErrorMessage(error) ||
         `An error occurred while ${isEditMode ? "updating" : "creating"} the lead.`;
-      setError("root", { message: errorMessage });
+      if (/firstName/i.test(errorMessage)) {
+        setError("firstName", { message: "First name is required" });
+      } else {
+        setError("root", { message: errorMessage });
+      }
     }
   };
 
   const handleSuccessClose = () => {
     setShowSuccess(false);
     if (isEditMode && leadId) {
-      navigate(`/leads/${leadId}`);
+      navigate(`/leads/${leadId}`, { replace: true });
     } else {
       navigate("/leads");
     }
@@ -302,6 +326,18 @@ export default function AddNewLead() {
 
         {isEditMode ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field data-invalid={Boolean(errors.firstName)}>
+              <FieldLabel htmlFor="firstName">
+                Customer First Name <span className="text-red-500">*</span>
+              </FieldLabel>
+              <Input id="firstName" placeholder="First name" {...register("firstName")} />
+              {errors.firstName?.message ? <FieldError errors={[errors.firstName]} /> : null}
+            </Field>
+            <Field data-invalid={Boolean(errors.lastName)}>
+              <FieldLabel htmlFor="lastName">Customer Last Name</FieldLabel>
+              <Input id="lastName" placeholder="Optional" {...register("lastName")} />
+              {errors.lastName?.message ? <FieldError errors={[errors.lastName]} /> : null}
+            </Field>
             <Field data-invalid={Boolean(errors.email)}>
               <FieldLabel htmlFor="email">Customer Email</FieldLabel>
               <Input id="email" type="email" placeholder="No email" {...register("email")} />
