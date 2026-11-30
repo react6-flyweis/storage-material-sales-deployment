@@ -39,10 +39,12 @@ import { formatPhone } from "@/lib/utils";
 import {
   getCleanEmail,
   getCleanPhone,
+  getCustomerFullName,
   getLeadSourceBadge,
   isMetaLeadAdLead,
   isOptionalContactLead,
 } from "@/lib/chat-source";
+import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
 import ChannelBadge from "@/components/leads/channel-badge";
 import MetaLeadFormCard from "@/components/leads/meta-lead-form-card";
 import {
@@ -99,6 +101,7 @@ export default function BasicDetails({
   const [editingNote, setEditingNote] = useState<LeadDetailNote | null>(null);
   const [deletingNote, setDeletingNote] = useState<LeadDetailNote | null>(null);
   const [deleteErrorMessage, setDeleteErrorMessage] = useState<string | null>(null);
+  const [isEditNameOpen, setIsEditNameOpen] = useState(false);
 
   const currentUser = useAuthStore((state) => state.user);
   const updateLifecycleStatusMutation = useUpdateLeadLifecycleMutation();
@@ -148,11 +151,10 @@ export default function BasicDetails({
   const isMetaLead = isMetaLeadAdLead(leadData);
   const sourceBadge = getLeadSourceBadge(leadData?.source);
   const missingContactLabel = isMessenger ? "Not provided" : null;
-  const contactName =
-    [customer?.firstName, customer?.lastName]
-      .map((part) => part?.trim())
-      .filter(Boolean)
-      .join(" ") || "-";
+  // Messenger leads often have no real name (or a "Facebook" placeholder) — staff can add one.
+  const customerFullName = getCustomerFullName(customer);
+  const contactName = customerFullName || "-";
+  const editNameLeadId = leadId ?? leadData?._id;
   // Hides legacy Messenger placeholders (fb-…@pending.messenger.local, "+0 <PSID>").
   const cleanPhone = getCleanPhone(customer?.phone);
   const contactPhone = cleanPhone
@@ -385,7 +387,21 @@ export default function BasicDetails({
               </h3>
               <div className="bg-[#F8FAFC] rounded-xl p-4 flex gap-4">
                 <div className="flex-1 space-y-2">
-                  <p className=" mb-1">{contactName}</p>
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <p>{contactName}</p>
+                    {editNameLeadId ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-1.5 text-xs text-slate-500 hover:text-slate-800"
+                        onClick={() => setIsEditNameOpen(true)}
+                      >
+                        <Pencil className="h-3 w-3 mr-1" />
+                        {customerFullName ? "Edit" : "Add name"}
+                      </Button>
+                    ) : null}
+                  </div>
                   <div className="flex items-start gap-2">
                     <Phone className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
                     <div className="flex text-[13px]">
@@ -1056,6 +1072,16 @@ export default function BasicDetails({
           </div>
         </div>
       </div>
+
+      {editNameLeadId ? (
+        <EditCustomerNameDialog
+          open={isEditNameOpen}
+          onOpenChange={setIsEditNameOpen}
+          leadId={editNameLeadId}
+          firstName={customer?.firstName}
+          lastName={customer?.lastName}
+        />
+      ) : null}
     </div>
   );
 }
