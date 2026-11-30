@@ -188,3 +188,33 @@ export function getCleanPhone(
   if (isPlaceholderPhone(number, countryCode)) return null;
   return { number, countryCode };
 }
+
+/**
+ * Messenger leads often arrive without a real name (Meta profile access pending),
+ * and older ones were stored with a channel label like "Facebook" as the first name.
+ * Treat those as missing so staff see a prompt to add the name instead.
+ */
+const PLACEHOLDER_NAMES = new Set([
+  "facebook",
+  "facebook user",
+  "messenger",
+  "messenger user",
+  "customer",
+  "unknown",
+  "unknown customer",
+]);
+
+export function isPlaceholderName(name?: string | null) {
+  const value = (name ?? "").trim().toLowerCase();
+  return !value || PLACEHOLDER_NAMES.has(value);
+}
+
+/** "First Last" with placeholders removed; "" when there is no real name. */
+export function getCustomerFullName(
+  customer?: { firstName?: string | null; lastName?: string | null } | null,
+) {
+  const first = isPlaceholderName(customer?.firstName) ? "" : customer!.firstName!.trim();
+  const last = (customer?.lastName ?? "").trim();
+  const full = [first, last].filter(Boolean).join(" ");
+  return isPlaceholderName(full) ? "" : full;
+}
