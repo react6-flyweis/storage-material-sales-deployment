@@ -775,6 +775,66 @@ export type ChatStatusResponse = {
   data: ChatStatusData;
 };
 
+/** Send only the fields that change. `lastName: ""` clears the last name. */
+export type UpdateLeadCustomerNamePayload = {
+  firstName?: string;
+  lastName?: string;
+};
+
+export type UpdateLeadCustomerNameResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    leadId: string;
+    customer: {
+      _id: string;
+      customerId?: string;
+      firstName?: string;
+      lastName?: string;
+      source?: string;
+    };
+  };
+};
+
+/**
+ * Edit the customer's name from a lead (Messenger leads often arrive without one).
+ * The lead must be assigned to the logged-in sales user, otherwise 403.
+ */
+export async function updateLeadCustomerNameProvider(
+  leadId: string,
+  payload: UpdateLeadCustomerNamePayload,
+) {
+  const response = await apiClient.put<UpdateLeadCustomerNameResponse>(
+    `/api/sales/leads/${encodeURIComponent(leadId)}/customer-name`,
+    payload,
+  );
+  return response.data;
+}
+
+export type AiTakeoverResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    status: ChatStatusData;
+    /** true when Sam was still replying before this call. */
+    wasAiActive: boolean;
+    temperature?: "hot" | "warm" | "cold" | string;
+    temperatureManual?: boolean;
+  };
+};
+
+/**
+ * Stop Sam (the AI) replying on this lead so staff own the thread.
+ * `markHot` defaults to true on the backend (lead becomes hot, manual override).
+ */
+export async function aiTakeoverProvider(leadId: string, options?: { markHot?: boolean }) {
+  const response = await apiClient.put<AiTakeoverResponse>(
+    `/api/sales/leads/${encodeURIComponent(leadId)}/ai-takeover`,
+    options ?? {},
+  );
+  return response.data;
+}
+
 export type LeadDetailResponse = {
   success: boolean;
   message: string;
@@ -1005,7 +1065,11 @@ export async function updateLeadBuildingsProvider(
   return response.data;
 }
 
-export type UpdateLeadPayload = Partial<CreateLeadPayload>;
+export type UpdateLeadPayload = Partial<CreateLeadPayload> & {
+  /** Customer name. firstName cannot be empty when sent; lastName "" clears it. */
+  firstName?: string;
+  lastName?: string;
+};
 
 export type UpdateLeadResponse = {
   success: boolean;
