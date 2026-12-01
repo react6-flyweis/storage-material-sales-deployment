@@ -679,12 +679,12 @@ export type LeadDetailMessage = {
   | null;
   senderId?: string | null;
   isRead?: boolean;
-  /** Storage enum: website widget, Facebook Messenger or phone call. */
-  origin?: "chat" | "messenger" | "call";
+  /** Storage enum: website widget, Facebook Messenger, phone call or Meta lead ad form. */
+  origin?: "chat" | "messenger" | "call" | "meta_lead";
   /** UI channel id. */
-  source?: "website" | "facebook" | "phone";
-  /** Human label for the bubble: "Website" | "Facebook" | "Phone". */
-  sourceLabel?: "Website" | "Facebook" | "Phone" | string;
+  source?: "website" | "facebook" | "phone" | "facebook_lead_ad";
+  /** Human label for the bubble: "Website" | "Facebook" | "Phone" | "Meta lead ad". */
+  sourceLabel?: "Website" | "Facebook" | "Phone" | "Meta lead ad" | string;
   leadId?: string;
   callSessionId?: string | null;
   channel?: string | null;
@@ -709,6 +709,23 @@ export type AiScriptSession = {
   updatedAt?: string;
 };
 
+/** One answer from a Meta instant form (`name` = Meta field key). */
+export type MetaLeadAdField = {
+  name: string;
+  values: string[];
+};
+
+/** Stored Meta lead ad submission — present on detail when lead.source === "meta_lead_ads". */
+export type MetaLeadAd = {
+  leadgenId?: string;
+  formId?: string;
+  adId?: string;
+  adgroupId?: string;
+  pageId?: string;
+  submittedAt?: string | null;
+  fieldData?: MetaLeadAdField[];
+};
+
 export type LeadDetailData = {
   lead: LeadDetailLead;
   customer: LeadDetailCustomer;
@@ -726,6 +743,8 @@ export type LeadDetailData = {
   leadNotes: LeadDetailNote[];
   recentMessages: LeadDetailMessage[];
   shipments: unknown[];
+  /** Meta instant form answers; null for non-Meta leads (or legacy / failed ingest). */
+  metaLeadAd?: MetaLeadAd | null;
 };
 
 export type ChatStatusData = {
@@ -755,6 +774,66 @@ export type ChatStatusResponse = {
   message: string;
   data: ChatStatusData;
 };
+
+/** Send only the fields that change. `lastName: ""` clears the last name. */
+export type UpdateLeadCustomerNamePayload = {
+  firstName?: string;
+  lastName?: string;
+};
+
+export type UpdateLeadCustomerNameResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    leadId: string;
+    customer: {
+      _id: string;
+      customerId?: string;
+      firstName?: string;
+      lastName?: string;
+      source?: string;
+    };
+  };
+};
+
+/**
+ * Edit the customer's name from a lead (Messenger leads often arrive without one).
+ * The lead must be assigned to the logged-in sales user, otherwise 403.
+ */
+export async function updateLeadCustomerNameProvider(
+  leadId: string,
+  payload: UpdateLeadCustomerNamePayload,
+) {
+  const response = await apiClient.put<UpdateLeadCustomerNameResponse>(
+    `/api/sales/leads/${encodeURIComponent(leadId)}/customer-name`,
+    payload,
+  );
+  return response.data;
+}
+
+export type AiTakeoverResponse = {
+  success: boolean;
+  message?: string;
+  data: {
+    status: ChatStatusData;
+    /** true when Sam was still replying before this call. */
+    wasAiActive: boolean;
+    temperature?: "hot" | "warm" | "cold" | string;
+    temperatureManual?: boolean;
+  };
+};
+
+/**
+ * Stop Sam (the AI) replying on this lead so staff own the thread.
+ * `markHot` defaults to true on the backend (lead becomes hot, manual override).
+ */
+export async function aiTakeoverProvider(leadId: string, options?: { markHot?: boolean }) {
+  const response = await apiClient.put<AiTakeoverResponse>(
+    `/api/sales/leads/${encodeURIComponent(leadId)}/ai-takeover`,
+    options ?? {},
+  );
+  return response.data;
+}
 
 export type LeadDetailResponse = {
   success: boolean;
@@ -986,7 +1065,11 @@ export async function updateLeadBuildingsProvider(
   return response.data;
 }
 
-export type UpdateLeadPayload = Partial<CreateLeadPayload>;
+export type UpdateLeadPayload = Partial<CreateLeadPayload> & {
+  /** Customer name. firstName cannot be empty when sent; lastName "" clears it. */
+  firstName?: string;
+  lastName?: string;
+};
 
 export type UpdateLeadResponse = {
   success: boolean;

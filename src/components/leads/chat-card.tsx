@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { AlertCircle, Loader2, Paperclip, Send } from "lucide-react";
+import {
+  AlertCircle,
+  Bot,
+  Loader2,
+  Paperclip,
+  Pencil,
+  Send,
+} from "lucide-react";
 import { type Socket } from "socket.io-client";
 import { apiClient } from "@/modules/auth/auth.api";
 import { createAdminSocket } from "@/lib/socket";
@@ -16,10 +23,17 @@ import type {
 import { getLeadProjectName } from "@/modules/leads/leads.utils";
 import ChatDropOffDialog from "@/components/leads/chat-drop-off-dialog";
 import ChannelBadge from "@/components/leads/channel-badge";
+import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
+import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
+import SuccessDialog from "@/components/success-dialog";
+import { useAiTakeoverMutation } from "@/modules/leads/leads.hooks";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { toast } from "sonner";
 import {
+  getCustomerFullName,
   getMessageSource,
   getMessageSourceLabel,
+  isMetaLeadAdLead,
   resolveChatChannel,
   type ChatChannel,
   type MessageSource,
@@ -113,8 +127,8 @@ type LeadChatMessagePayload = {
   content?: string;
   text?: string;
   createdAt?: string;
-  origin?: "chat" | "messenger" | "call";
-  source?: "website" | "facebook" | "phone";
+  origin?: "chat" | "messenger" | "call" | "meta_lead";
+  source?: "website" | "facebook" | "phone" | "facebook_lead_ad";
   sourceLabel?: string | null;
   leadId?: string;
   callSessionId?: string | null;
@@ -124,6 +138,12 @@ type LeadChatMessagePayload = {
 type ChatStatusSocketPayload = {
   leadId?: string;
   isCustomerOnline: boolean;
+  isAiActive?: boolean;
+  isStaffChatActive?: boolean;
+  isChatEnded?: boolean;
+  /** staff_chat_active: who took the thread over. */
+  intervenedBy?: string;
+  staffName?: string;
   canStaffSend?: boolean;
   channel?: "website" | "facebook";
   leadLastSeenAt?: string | null;
@@ -212,9 +232,41 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
   );
   const [statusChannel, setStatusChannel] = useState<string | null>(null);
   const [canStaffSend, setCanStaffSend] = useState<boolean | null>(null);
+  // Sam (AI) state — null = unknown until chat-status loads.
+  const [isAiActive, setIsAiActive] = useState<boolean | null>(null);
+  const [isChatEnded, setIsChatEnded] = useState(false);
+  const [isTakeoverDialogOpen, setIsTakeoverDialogOpen] = useState(false);
+  const [takeoverError, setTakeoverError] = useState<string | null>(null);
+  const [takeoverSuccess, setTakeoverSuccess] = useState<{ markedHot: boolean } | null>(null);
+  const [isEditNameOpen, setIsEditNameOpen] = useState(false);
+  // Name saved from this card, shown until the lead detail refetches.
+  const [savedName, setSavedName] = useState<{ firstName?: string; lastName?: string } | null>(
+    null,
+  );
+  const takeoverMutation = useAiTakeoverMutation();
+
+  // The card can be pointed at another lead without remounting — drop per-lead state.
+  const [prevLeadId, setPrevLeadId] = useState(lead._id);
+  if (lead._id !== prevLeadId) {
+    setPrevLeadId(lead._id);
+    setIsAiActive(null);
+    setIsChatEnded(false);
+    setSavedName(null);
+  }
+
+  // Messenger leads often have no real name (or a "Facebook" placeholder).
+  const nameParts = savedName ?? {
+    firstName: customer.firstName ?? "",
+    lastName: customer.lastName ?? "",
+  };
+  const realName = getCustomerFullName(nameParts);
+  const hasRealName = realName.length > 0;
+  const customerName = realName || "Customer";
 
   const channel: ChatChannel = resolveChatChannel(statusChannel, lead);
   const isFacebook = channel === "facebook";
+  // Meta instant form lead: no live thread — the first message is the form summary.
+  const isMetaLead = isMetaLeadAdLead(lead);
 
   const socketRef = useRef<Socket | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -242,6 +294,8 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
           setCanStaffSend(
             typeof status.canStaffSend === "boolean" ? status.canStaffSend : null,
           );
+          setIsAiActive(status.isAiActive);
+          setIsChatEnded(status.isChatEnded);
         }
       } catch (err) {
         console.error("Failed to fetch chat status", err);
@@ -438,11 +492,24 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
       if (typeof payload.canStaffSend === "boolean") {
         setCanStaffSend(payload.canStaffSend);
       }
+      if (typeof payload.isAiActive === "boolean") setIsAiActive(payload.isAiActive);
+      if (typeof payload.isChatEnded === "boolean") setIsChatEnded(payload.isChatEnded);
       setLeadOnline(payload.isCustomerOnline);
       if (payload.customerOnline) {
         setCustomerOnline(payload.customerOnline.isOnline);
       }
       setLastSeenAt(payload.leadLastSeenAt ?? payload.customerOnline?.lastSeenAt ?? null);
+    };
+
+    // Fired on takeover (button or first staff message): Sam has stopped replying.
+    const handleStaffChatActive = (payload: Partial<ChatStatusSocketPayload>) => {
+      if (payload.leadId && payload.leadId !== lead._id) {
+        return;
+      }
+      setIsAiActive(false);
+      if (typeof payload.canStaffSend === "boolean") {
+        setCanStaffSend(payload.canStaffSend);
+      }
     };
 
     const handleCustomerOnlineStatus = (payload: {
@@ -477,6 +544,7 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
     socket.on("new_customer_message", handleNewCustomerMessage);
     socket.on("customer_typing", handleCustomerTyping);
     socket.on("chat_status", handleChatStatus);
+    socket.on("staff_chat_active", handleStaffChatActive);
     socket.on("customer_online_status", handleCustomerOnlineStatus);
     socket.on("error", handleError);
     socket.on("connect_error", (error) => {
@@ -496,6 +564,7 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
       socket.off("new_customer_message", handleNewCustomerMessage);
       socket.off("customer_typing", handleCustomerTyping);
       socket.off("chat_status", handleChatStatus);
+      socket.off("staff_chat_active", handleStaffChatActive);
       socket.off("customer_online_status", handleCustomerOnlineStatus);
       socket.off("error", handleError);
       socket.disconnect();
@@ -541,14 +610,47 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
   // Website: the composer closes when the customer leaves the site.
   // Facebook: Messenger delivers replies while the customer is away, so only
   // lock when the backend says staff cannot send (e.g. chat ended).
-  const isComposerLocked =
-    messages.length > 0 &&
-    (isFacebook ? canStaffSend === false : !customerOnline);
-  const lockedMessage = isFacebook
-    ? "Replies are disabled for this chat."
-    : "Customer is offline. Chat is closed.";
+  // Meta lead ad: locked unless the backend explicitly allows staff to send.
+  const isComposerLocked = isMetaLead
+    ? canStaffSend !== true
+    : messages.length > 0 &&
+      (isFacebook ? canStaffSend === false : !customerOnline);
+  const lockedMessage = isMetaLead
+    ? "This lead came from a Meta instant form — follow up by phone or email."
+    : isFacebook
+      ? "Replies are disabled for this chat."
+      : "Customer is offline. Chat is closed.";
   const showFacebookAwayHint =
-    isFacebook && messages.length > 0 && !isComposerLocked && !leadOnline;
+    isFacebook && !isMetaLead && messages.length > 0 && !isComposerLocked && !leadOnline;
+
+  // Meta instant-form leads have no live thread, so there is nothing to take over.
+  const canTakeOver = isAiActive === true && !isChatEnded && !isMetaLead;
+  const confirmTakeover = () => {
+    takeoverMutation.mutate(
+      { leadId: lead._id },
+      {
+        onSuccess: (res) => {
+          const status = res.data?.status;
+          if (status && typeof status.canStaffSend === "boolean") {
+            setCanStaffSend(status.canStaffSend);
+          }
+          setIsAiActive(false);
+          setIsTakeoverDialogOpen(false);
+          setTakeoverSuccess({ markedHot: res.data?.temperature === "hot" });
+        },
+        onError: (error) => {
+          const message = getApiErrorMessage(error, "Could not take over this chat.");
+          if (/chat has ended/i.test(message)) setIsChatEnded(true);
+          // Keep the confirm dialog open and show why it failed there.
+          setTakeoverError(
+            /access denied/i.test(message)
+              ? "This lead isn't assigned to you, so you can't take over the chat."
+              : message,
+          );
+        },
+      },
+    );
+  };
 
   const canSend = Boolean(
     isHydrated && lead._id && lead.customerId && input.trim() && !isComposerLocked,
@@ -584,7 +686,7 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
             <div className="relative">
               <Avatar className="h-10 w-10 bg-gray-100">
                 <AvatarFallback className="text-sm text-gray-600 font-medium">
-                  {getInitials(customer.firstName)}
+                  {getInitials(hasRealName ? customerName : "")}
                 </AvatarFallback>
               </Avatar>
               {leadOnline ? (
@@ -596,18 +698,50 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-base font-semibold">
-                  Chat with {customer.firstName || "Customer"}
+                  Chat with {customerName}
                 </span>
+                {hasRealName ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-gray-400 hover:text-gray-700"
+                    aria-label="Edit customer name"
+                    title="Edit customer name"
+                    onClick={() => setIsEditNameOpen(true)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => setIsEditNameOpen(true)}
+                  >
+                    <Pencil className="h-3 w-3 mr-1" />
+                    Add name
+                  </Button>
+                )}
                 <ChannelBadge
-                  source={channel}
-                  label={isFacebook ? "Facebook Messenger" : "Website chat"}
+                  source={isMetaLead ? "facebook_lead_ad" : channel}
+                  label={
+                    isMetaLead
+                      ? "Meta lead ad"
+                      : isFacebook
+                        ? "Facebook Messenger"
+                        : "Website chat"
+                  }
                   size="sm"
                 />
               </div>
               <div className="flex items-center gap-1.5 text-xs text-gray-500">
                 <span>{getLeadProjectName(lead as Record<string, unknown>, customer)}</span>
                 <span>•</span>
-                {leadOnline ? (
+                {isMetaLead ? (
+                  <span>Instant form lead</span>
+                ) : leadOnline ? (
                   <span className="text-emerald-600 font-medium">
                     {isFacebook ? "Active on Facebook" : "Active now"}
                   </span>
@@ -622,14 +756,33 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
             </div>
           </div>
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 text-xs"
-            onClick={() => setFollowUpOpen(true)}
-          >
-            Follow-up
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Only shown while Sam is replying; hidden once staff own the thread. */}
+            {canTakeOver ? (
+              <Button
+                size="sm"
+                className="h-8 text-xs bg-purple-600 hover:bg-purple-700 text-white"
+                disabled={takeoverMutation.isPending}
+                onClick={() => setIsTakeoverDialogOpen(true)}
+                title="Sam is replying to this customer. Take over to handle it yourself."
+              >
+                {takeoverMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                ) : (
+                  <Bot className="h-3.5 w-3.5 mr-1" />
+                )}
+                {takeoverMutation.isPending ? "Taking over..." : "Sam is replying · Take over"}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs"
+              onClick={() => setFollowUpOpen(true)}
+            >
+              Follow-up
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -667,7 +820,7 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
                     : (message.senderName ??
                       (message.senderType === "admin" ? "Admin" : "Another Sales"))
                   : message.senderType === "customer"
-                    ? (message.senderName ?? customer.firstName)
+                    ? (message.senderName ?? customerName)
                     : "";
               // : lead.projectName;
 
@@ -686,7 +839,7 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
                         {isAiMessage
                           ? "AI"
                           : message.senderType === "customer"
-                            ? getInitials(customer.firstName)
+                            ? getInitials(hasRealName ? customerName : "")
                             : getInitials(
                               getLeadProjectName(lead as Record<string, unknown>, customer),
                               "",
@@ -808,7 +961,41 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
         open={followUpOpen}
         onOpenChange={setFollowUpOpen}
         leadId={lead._id}
-        customerName={customer.firstName}
+        customerName={customerName}
+      />
+
+      <AiTakeoverDialog
+        open={isTakeoverDialogOpen}
+        onOpenChange={(next) => {
+          setIsTakeoverDialogOpen(next);
+          if (!next) setTakeoverError(null);
+        }}
+        error={takeoverError}
+        customerName={hasRealName ? customerName : undefined}
+        isPending={takeoverMutation.isPending}
+        onConfirm={confirmTakeover}
+      />
+
+      <SuccessDialog
+        open={takeoverSuccess !== null}
+        onClose={() => setTakeoverSuccess(null)}
+        title="You've Taken Over From Sam!"
+        description={
+          takeoverSuccess?.markedHot
+            ? "Sam has stopped replying and the lead is now marked Hot. Reply from the chat below."
+            : "Sam has stopped replying. Reply from the chat below."
+        }
+      />
+
+      <EditCustomerNameDialog
+        open={isEditNameOpen}
+        onOpenChange={setIsEditNameOpen}
+        leadId={lead._id}
+        firstName={nameParts.firstName}
+        lastName={nameParts.lastName}
+        onSaved={(saved) =>
+          setSavedName({ firstName: saved.firstName ?? "", lastName: saved.lastName ?? "" })
+        }
       />
     </div>
   );

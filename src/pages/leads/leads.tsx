@@ -39,6 +39,8 @@ import BuildingTypeSelector from "@/components/building-type-selector";
 import BusinessUnitSelector from "@/components/business-unit-selector";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { formatInstallAddress } from "@/lib/address";
+import ChannelBadge from "@/components/leads/channel-badge";
+import { getCustomerFullName, getLeadSourceBadge } from "@/lib/chat-source";
 import SuccessDialog from "@/components/success-dialog";
 import ProgressDots from "@/components/ui/progress-dots";
 import {
@@ -531,7 +533,8 @@ export default function LeadsPage() {
                       <TableCell className="">
                         <div className="flex flex-col">
                           <span className="font-semibold text-gray-900">
-                            {lead.customerId?.firstName ?? ""}
+                            {/* Blank / "Facebook" placeholder names (Messenger) show as Unknown Customer. */}
+                            {getCustomerFullName(lead.customerId) || "Unknown Customer"}
                           </span>
                           <span className="text-sm text-gray-700">
                             {getLeadProjectName(lead)}
@@ -546,6 +549,15 @@ export default function LeadsPage() {
                             >
                               {lead.businessUnitLabel || (lead.businessUnit ? formatBusinessUnit(lead.businessUnit) : "Not set")}
                             </Badge>
+                            {(() => {
+                              const sourceBadge = getLeadSourceBadge(lead.source);
+                              return sourceBadge ? (
+                                <ChannelBadge
+                                  source={sourceBadge.source}
+                                  label={sourceBadge.label}
+                                />
+                              ) : null;
+                            })()}
                             <span className="text-xs text-gray-500">
                               · {lead.buildingType || "-"} · {formatInstallAddress(lead.installAddress, lead.location)}
                             </span>
