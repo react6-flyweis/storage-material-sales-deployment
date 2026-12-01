@@ -1,40 +1,21 @@
 import { apiClient } from "@/modules/auth/auth.api";
 
-/**
- * Meeting mode as stored by the API. Requests may still send `"in-person"`;
- * the backend normalises it to `"offline"`.
- */
-export type MeetingMode = "online" | "offline";
-export type MeetingModeInput = MeetingMode | "in-person";
-
-export type MeetingStatus =
-  | "scheduled"
-  | "completed"
-  | "cancelled"
-  | "rescheduled";
-
-/**
- * Create body. For the default Zoom flow on online meetings, leave
- * `meetingLink` out — the backend creates the Zoom meeting and returns the
- * join URL. Only send `meetingLink` when staff chose "Use my own link".
- */
 export type CreateMeetingPayload = {
   customerId?: string;
-  leadId?: string;
+  leadId: string;
   title: string;
   meetingTime: string;
-  duration?: number;
-  mode: MeetingModeInput;
+  duration: number;
+  mode: "online" | "in-person";
   meetingLink?: string;
   notes?: string;
   reminderMinutes?: number;
-  reminderSms?: boolean;
-  reminderEmail?: boolean;
 };
 
-/** Edit body — send only the fields that changed. */
-export type UpdateMeetingPayload = Partial<CreateMeetingPayload> & {
-  status?: MeetingStatus;
+export type CreateMeetingResponse = {
+  success: boolean;
+  message: string;
+  data: unknown;
 };
 
 export type MeetingUserRef =
@@ -62,30 +43,15 @@ export type Meeting = {
   assignedTo: MeetingUserRef;
   meetingTime: string;
   duration: number;
-  mode: MeetingModeInput;
-  /** Public join URL — safe to share with the customer. */
+  mode: "online" | "in-person";
   meetingLink?: string;
-  /** Host start URL — staff only. */
-  zoomStartUrl?: string;
-  zoomMeetingId?: string;
   notes?: string;
   reminderMinutes?: number;
-  reminderSms?: boolean;
-  reminderEmail?: boolean;
-  status: MeetingStatus | string;
+  status: "scheduled" | "cancelled" | "completed" | string;
   completedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
 };
-
-export type MeetingMutationResponse = {
-  success: boolean;
-  message: string;
-  data?: { meeting?: Meeting };
-};
-
-/** @deprecated use MeetingMutationResponse */
-export type CreateMeetingResponse = MeetingMutationResponse;
 
 export type GetAdminMeetingsData = {
   meeting?: Meeting;
@@ -98,14 +64,8 @@ export type GetMeetingsResponse = {
   data: GetAdminMeetingsData;
 };
 
-export type MeetingsQueryParams = {
-  leadId?: string;
-  status?: MeetingStatus;
-  search?: string;
-};
-
 export async function createMeetingProvider(payload: CreateMeetingPayload) {
-  const response = await apiClient.post<MeetingMutationResponse>(
+  const response = await apiClient.post<CreateMeetingResponse>(
     "/api/sales/meetings",
     payload,
   );
@@ -115,30 +75,17 @@ export async function createMeetingProvider(payload: CreateMeetingPayload) {
 
 export async function editMeetingProvider(
   meetingId: string,
-  payload: UpdateMeetingPayload,
+  payload: CreateMeetingPayload,
 ) {
-  const response = await apiClient.put<MeetingMutationResponse>(
-    `/api/sales/meetings/${encodeURIComponent(meetingId)}`,
+  const response = await apiClient.put<CreateMeetingResponse>(
+    `/api/sales/meetings/${meetingId}`,
     payload,
   );
 
   return response.data;
 }
 
-export async function completeMeetingProvider(meetingId: string) {
-  const response = await apiClient.put<MeetingMutationResponse>(
-    `/api/sales/meetings/${encodeURIComponent(meetingId)}/complete`,
-  );
-
-  return response.data;
-}
-
-/** Cancelling also deletes the Zoom meeting server-side. */
-export async function cancelMeetingProvider(meetingId: string) {
-  return editMeetingProvider(meetingId, { status: "cancelled" });
-}
-
-export async function getAdminMeetingsProvider(params?: MeetingsQueryParams) {
+export async function getAdminMeetingsProvider(params?: { leadId?: string }) {
   const response = await apiClient.get<GetMeetingsResponse>(
     "/api/sales/meetings",
     { params },
