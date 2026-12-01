@@ -1,6 +1,5 @@
 import { useLocation, useNavigate, useParams } from "react-router";
 import { ArrowLeft, Archive, RotateCcw } from "lucide-react";
-import UploadAgreementDialog from "@/components/leads/upload-agreement-dialog";
 import MoveToOrdersDialog from "@/components/leads/move-to-orders-dialog";
 import ArchiveLeadDialog from "@/components/leads/archive-lead-dialog";
 import RestoreLeadDialog from "@/components/leads/restore-lead-dialog";
@@ -217,20 +216,18 @@ export default function LeadDetails() {
             )}
 
             <div data-tour="lead-action-agreement-btn">
-              {hasContract ? (
-                <Button
-                  size="sm"
-                  className="rounded-sm shadow-md"
-                  onClick={() => {
-                    if (!leadId) return;
-                    navigate(`/leads/${leadId}/agreement`);
-                  }}
-                >
-                  <span>View Agreement</span>
-                </Button>
-              ) : (
-                <UploadAgreementDialog leadId={leadId} />
-              )}
+              {/* The agreement page handles DocuSign send/status and manual upload. */}
+              <Button
+                size="sm"
+                variant={hasContract ? "default" : "outline"}
+                className="rounded-sm shadow-md"
+                onClick={() => {
+                  if (!leadId) return;
+                  navigate(`/leads/${leadId}/agreement`);
+                }}
+              >
+                <span>{hasContract ? "View Agreement" : "Agreement"}</span>
+              </Button>
             </div>
           </div>
         </div>
