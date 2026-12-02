@@ -27,6 +27,9 @@ import ChannelBadge from "@/components/leads/channel-badge";
 import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
 import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
 import SuccessDialog from "@/components/success-dialog";
+import ChatAttachments from "@/components/leads/chat-attachments";
+import LinkifiedText from "@/components/leads/linkified-text";
+import { getMessageBodyText } from "@/lib/chat-message-body";
 import { useAiTakeoverMutation } from "@/modules/leads/leads.hooks";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { toast } from "sonner";
@@ -822,6 +825,9 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
               const isSalesMessage =
                 message.senderType === "sales" || message.senderType === "admin";
               const isAiMessage = message.senderType === "ai";
+              const attachments = message.attachments ?? [];
+              const bodyText = getMessageBodyText(message.content, attachments);
+              const tone = isSalesMessage ? "onDark" : "onLight";
               const senderLabel = isAiMessage
                 ? (message.senderName ?? "Assistant")
                 : isSalesMessage
@@ -873,7 +879,14 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
                           : "rounded-bl-sm bg-gray-100 text-gray-900"
                         }`}
                     >
-                      {message.content}
+                      {attachments.length > 0 && (
+                        <ChatAttachments attachments={attachments} tone={tone} />
+                      )}
+                      {bodyText && (
+                        <div className={attachments.length > 0 ? "mt-2" : undefined}>
+                          <LinkifiedText text={bodyText} links={message.links} tone={tone} />
+                        </div>
+                      )}
                     </div>
                     <div
                       className={`flex items-center gap-1.5 text-xs text-gray-400 ${isSalesMessage ? "justify-end" : "justify-start"
