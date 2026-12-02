@@ -1,6 +1,7 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { cn } from "@/lib/utils";
 import { isHttpUrl } from "@/lib/chat-message-body";
+import ExternalLinkDialog from "@/components/leads/external-link-dialog";
 
 /** Matches http(s) URLs inside plain chat text. */
 const URL_PATTERN = /(https?:\/\/[^\s<>"']+)/gi;
@@ -17,16 +18,28 @@ type LinkifiedTextProps = {
 
 /**
  * Chat text with clickable URLs. Builds React nodes (never HTML strings), so message
- * content cannot inject markup. Links open in a new tab.
+ * content cannot inject markup. Clicking a link asks for confirmation before it opens
+ * in a new tab.
  */
 export default function LinkifiedText({ text, links, tone = "onLight" }: LinkifiedTextProps) {
+  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
   const linkClass = cn(
     "underline underline-offset-2 break-all",
     tone === "onDark" ? "text-white hover:text-blue-100" : "text-blue-600 hover:text-blue-800",
   );
 
   const renderLink = (url: string, key: string) => (
-    <a key={key} href={url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+    <a
+      key={key}
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={linkClass}
+      onClick={(event) => {
+        event.preventDefault();
+        setPendingUrl(url);
+      }}
+    >
       {url}
     </a>
   );
@@ -59,6 +72,7 @@ export default function LinkifiedText({ text, links, tone = "onLight" }: Linkifi
           {extraLinks.map((url) => renderLink(url, `extra-${url}`))}
         </span>
       )}
+      <ExternalLinkDialog url={pendingUrl} onClose={() => setPendingUrl(null)} />
     </>
   );
 }
