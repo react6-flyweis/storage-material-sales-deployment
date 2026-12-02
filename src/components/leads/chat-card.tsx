@@ -19,6 +19,7 @@ import type {
   LeadDetailLead,
   LeadDetailMessage,
   ChatStatusResponse,
+  ChatAttachment,
 } from "@/modules/leads/leads.api";
 import { getLeadProjectName } from "@/modules/leads/leads.utils";
 import ChatDropOffDialog from "@/components/leads/chat-drop-off-dialog";
@@ -77,6 +78,8 @@ type ChatMessage = {
   createdAt: string;
   source: MessageSource;
   sourceLabel: string;
+  attachments: ChatAttachment[];
+  links: string[];
 };
 
 // type Lead = {
@@ -133,6 +136,8 @@ type LeadChatMessagePayload = {
   leadId?: string;
   callSessionId?: string | null;
   channel?: string | null;
+  attachments?: ChatAttachment[];
+  links?: string[];
 };
 
 type ChatStatusSocketPayload = {
@@ -170,8 +175,11 @@ function toChatMessage(
   }
 
   const content = message.content ?? message.text ?? "";
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+  const links = Array.isArray(message.links) ? message.links : [];
 
-  if (!content.trim()) {
+  // An image sent with no words still belongs in the feed.
+  if (!content.trim() && attachments.length === 0) {
     return null;
   }
 
@@ -187,6 +195,8 @@ function toChatMessage(
     createdAt: message.createdAt ?? new Date().toISOString(),
     source: getMessageSource(message),
     sourceLabel: getMessageSourceLabel(message),
+    attachments,
+    links,
   } satisfies ChatMessage;
 }
 
