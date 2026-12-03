@@ -19,6 +19,7 @@ import type {
   LeadDetailLead,
   LeadDetailMessage,
   ChatStatusResponse,
+  ChatAttachment,
 } from "@/modules/leads/leads.api";
 import { getLeadProjectName } from "@/modules/leads/leads.utils";
 import ChatDropOffDialog from "@/components/leads/chat-drop-off-dialog";
@@ -26,6 +27,9 @@ import ChannelBadge from "@/components/leads/channel-badge";
 import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog";
 import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
 import SuccessDialog from "@/components/success-dialog";
+import ChatAttachments from "@/components/leads/chat-attachments";
+import LinkifiedText from "@/components/leads/linkified-text";
+import { getMessageBodyText } from "@/lib/chat-message-body";
 import { useAiTakeoverMutation } from "@/modules/leads/leads.hooks";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { toast } from "sonner";
@@ -77,6 +81,8 @@ type ChatMessage = {
   createdAt: string;
   source: MessageSource;
   sourceLabel: string;
+  attachments: ChatAttachment[];
+  links: string[];
 };
 
 // type Lead = {
@@ -133,6 +139,8 @@ type LeadChatMessagePayload = {
   leadId?: string;
   callSessionId?: string | null;
   channel?: string | null;
+  attachments?: ChatAttachment[];
+  links?: string[];
 };
 
 type ChatStatusSocketPayload = {
@@ -170,8 +178,11 @@ function toChatMessage(
   }
 
   const content = message.content ?? message.text ?? "";
+  const attachments = Array.isArray(message.attachments) ? message.attachments : [];
+  const links = Array.isArray(message.links) ? message.links : [];
 
-  if (!content.trim()) {
+  // An image sent with no words still belongs in the feed.
+  if (!content.trim() && attachments.length === 0) {
     return null;
   }
 
@@ -187,6 +198,8 @@ function toChatMessage(
     createdAt: message.createdAt ?? new Date().toISOString(),
     source: getMessageSource(message),
     sourceLabel: getMessageSourceLabel(message),
+    attachments,
+    links,
   } satisfies ChatMessage;
 }
 
@@ -812,6 +825,9 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
               const isSalesMessage =
                 message.senderType === "sales" || message.senderType === "admin";
               const isAiMessage = message.senderType === "ai";
+              const attachments = message.attachments ?? [];
+              const bodyText = getMessageBodyText(message.content, attachments);
+              const tone = isSalesMessage ? "onDark" : "onLight";
               const senderLabel = isAiMessage
                 ? (message.senderName ?? "Assistant")
                 : isSalesMessage
@@ -863,7 +879,14 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
                           : "rounded-bl-sm bg-gray-100 text-gray-900"
                         }`}
                     >
-                      {message.content}
+                      {attachments.length > 0 && (
+                        <ChatAttachments attachments={attachments} tone={tone} />
+                      )}
+                      {bodyText && (
+                        <div className={attachments.length > 0 ? "mt-2" : undefined}>
+                          <LinkifiedText text={bodyText} links={message.links} tone={tone} />
+                        </div>
+                      )}
                     </div>
                     <div
                       className={`flex items-center gap-1.5 text-xs text-gray-400 ${isSalesMessage ? "justify-end" : "justify-start"
