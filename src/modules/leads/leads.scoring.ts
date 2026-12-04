@@ -1,4 +1,5 @@
 import type { LeadScoreBreakdown } from "./leads.api";
+import { getScoreTone } from "./score-range";
 
 export type LeadScoreBreakdownItem = {
   label: string;
@@ -50,19 +51,9 @@ export const buildLeadScoreBreakdown = (
     hint: scoreBreakdown?.[item.key]?.reason ?? item.hint,
   }));
 
-export const getLeadScoreFillColorClass = (score: number) => {
-  if (score < 30) return "bg-blue-500";
-  if (score < 50) return "bg-green-500";
-  if (score < 80) return "bg-amber-500";
-  return "bg-red-500";
-};
+export const getLeadScoreFillColorClass = (score: number) => getScoreTone(score).bar;
 
-export const getLeadScoreTextColorClass = (score: number) => {
-  if (score < 30) return "text-blue-700";
-  if (score < 50) return "text-green-700";
-  if (score < 80) return "text-amber-700";
-  return "text-red-700";
-};
+export const getLeadScoreTextColorClass = (score: number) => getScoreTone(score).text;
 
 export const getLeadScoreTag = (score: number) => {
   if (score < 30) return "COLD";
