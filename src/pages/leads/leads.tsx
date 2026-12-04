@@ -38,6 +38,7 @@ import LeadLifecycleStatusSelect from "@/components/leads/lead-lifecycle-status-
 import BuildingTypeSelector from "@/components/building-type-selector";
 import BusinessUnitSelector from "@/components/business-unit-selector";
 import ScoreRangeFilter from "@/components/leads/score-range-filter";
+import ScoreBar from "@/components/leads/score-bar";
 import { scoreRangeToParams, type ScoreRange } from "@/modules/leads/score-range";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { formatInstallAddress } from "@/lib/address";
@@ -509,6 +510,9 @@ export default function LeadsPage() {
                     PROGRESS
                   </TableHead>
                   <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    SCORE
+                  </TableHead>
+                  <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     STATUS
                   </TableHead>
                   <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -529,7 +533,7 @@ export default function LeadsPage() {
                 {isTableLoading ? (
                   <TableRow>
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="px-6 py-12 text-center text-gray-500"
                     >
                       Loading leads...
@@ -586,6 +590,10 @@ export default function LeadsPage() {
 
                       <TableCell className="">
                         <ProgressDots rawStatus={lead.lifecycleStatus} />
+                      </TableCell>
+
+                      <TableCell className="">
+                        <ScoreBar score={lead.leadScoring?.score ?? 0} />
                       </TableCell>
 
                       <TableCell className="">
@@ -715,7 +723,7 @@ export default function LeadsPage() {
                 ) : (
                   <TableRow>
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="px-6 py-12 text-center text-gray-500"
                     >
                       <div className="flex flex-col items-center">
