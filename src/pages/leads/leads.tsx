@@ -37,6 +37,9 @@ import MoveToOrdersDialog from "@/components/leads/move-to-orders-dialog";
 import LeadLifecycleStatusSelect from "@/components/leads/lead-lifecycle-status-select";
 import BuildingTypeSelector from "@/components/building-type-selector";
 import BusinessUnitSelector from "@/components/business-unit-selector";
+import ScoreRangeFilter from "@/components/leads/score-range-filter";
+import ScoreBar from "@/components/leads/score-bar";
+import { scoreRangeToParams, type ScoreRange } from "@/modules/leads/score-range";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { formatInstallAddress } from "@/lib/address";
 import ChannelBadge from "@/components/leads/channel-badge";
@@ -103,6 +106,7 @@ export default function LeadsPage() {
   const [businessUnit, setBusinessUnit] = useState("all");
   const [projectValue, setProjectValue] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [scoreRange, setScoreRange] = useState<ScoreRange | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const isFilterApplied = isArchived
@@ -112,6 +116,7 @@ export default function LeadsPage() {
       businessUnit !== "all" ||
       projectValue !== "all" ||
       statusFilter !== "all" ||
+      scoreRange !== null ||
       startDate !== undefined ||
       endDate !== undefined;
 
@@ -121,6 +126,7 @@ export default function LeadsPage() {
     setBusinessUnit("all");
     setProjectValue("all");
     setStatusFilter("all");
+    setScoreRange(null);
     setPeriod(undefined);
     setStartDate(undefined);
     setEndDate(undefined);
@@ -161,6 +167,7 @@ export default function LeadsPage() {
     lifecycleStatus: statusFilter === "all" ? undefined : statusFilter,
     startDate,
     endDate,
+    ...scoreRangeToParams(scoreRange),
   });
 
   const { data: archivedResponse, isPending: archivedLoading } = useArchivedLeadsQuery(
@@ -198,6 +205,7 @@ export default function LeadsPage() {
     businessUnit,
     projectValue,
     statusFilter,
+    scoreRange,
     searchQuery,
     startDate,
     endDate,
@@ -231,6 +239,7 @@ export default function LeadsPage() {
         lifecycleStatus: statusFilter === "all" ? undefined : statusFilter,
         startDate,
         endDate,
+        ...scoreRangeToParams(scoreRange),
       });
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -466,6 +475,17 @@ export default function LeadsPage() {
           </div>
         </div>
 
+        {!isArchived && (
+          <ScoreRangeFilter
+            value={scoreRange}
+            onChange={(val) => {
+              setScoreRange(val);
+              setCurrentPage(1);
+            }}
+            className="-mt-4 lg:justify-end"
+          />
+        )}
+
         {/* Table */}
         <Card className="p-0" data-tour="leads-table">
           <CardContent className="p-0">
@@ -490,6 +510,9 @@ export default function LeadsPage() {
                     PROGRESS
                   </TableHead>
                   <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    SCORE
+                  </TableHead>
+                  <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     STATUS
                   </TableHead>
                   <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -510,7 +533,7 @@ export default function LeadsPage() {
                 {isTableLoading ? (
                   <TableRow>
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="px-6 py-12 text-center text-gray-500"
                     >
                       Loading leads...
@@ -567,6 +590,10 @@ export default function LeadsPage() {
 
                       <TableCell className="">
                         <ProgressDots rawStatus={lead.lifecycleStatus} />
+                      </TableCell>
+
+                      <TableCell className="">
+                        <ScoreBar score={lead.leadScoring?.score ?? 0} />
                       </TableCell>
 
                       <TableCell className="">
@@ -696,7 +723,7 @@ export default function LeadsPage() {
                 ) : (
                   <TableRow>
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="px-6 py-12 text-center text-gray-500"
                     >
                       <div className="flex flex-col items-center">
