@@ -62,3 +62,16 @@ export function validateCustomScoreRange(minText: string, maxText: string): stri
   if (min > max) return "Minimum can't be greater than maximum.";
   return null;
 }
+
+/**
+ * One colour scale for lead scores everywhere (list bar, detail dialog, score
+ * filter): red → blue → amber → green, low to high. Bands match the presets.
+ */
+export type ScoreTone = { bar: string; text: string; soft: string };
+
+export function getScoreTone(score: number): ScoreTone {
+  if (score < 30) return { bar: "bg-red-500", text: "text-red-600", soft: "bg-red-50 text-red-700" };
+  if (score < 50) return { bar: "bg-blue-500", text: "text-blue-600", soft: "bg-blue-50 text-blue-700" };
+  if (score < 80) return { bar: "bg-amber-500", text: "text-amber-600", soft: "bg-amber-50 text-amber-700" };
+  return { bar: "bg-green-500", text: "text-green-600", soft: "bg-green-50 text-green-700" };
+}
