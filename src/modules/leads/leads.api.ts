@@ -1,4 +1,5 @@
 import { apiClient } from "@/modules/auth/auth.api";
+import type { LeadListFilters, ScoreRangeParams } from "./score-range";
 import type { AuthUser } from "../auth/auth.types";
 import type { LeadStatusType } from "./leads.utils";
 import type { InstallAddress } from "@/types/address.types";
@@ -64,6 +65,7 @@ export type LeadsListResponse = {
     total: number;
     page: number;
     limit: number;
+    listFilters?: LeadListFilters;
   };
 };
 
@@ -166,7 +168,7 @@ export type GetLeadsParams = {
   lifecycleStatus?: string;
   startDate?: string;
   endDate?: string;
-};
+} & ScoreRangeParams;
 
 export async function getLeadsProvider(params: GetLeadsParams) {
   const response = await apiClient.get<LeadsListResponse>("/api/sales/leads", {
@@ -345,7 +347,7 @@ export type ExportLeadsParams = {
   lifecycleStatus?: string;
   startDate?: string;
   endDate?: string;
-};
+} & ScoreRangeParams;
 
 export async function exportLeadsProvider(params?: ExportLeadsParams) {
   const response = await apiClient.get<string>("/api/sales/leads/export", {
