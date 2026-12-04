@@ -1,19 +1,9 @@
 import { cn } from "@/lib/utils";
+import { getScoreTone } from "@/modules/leads/score-range";
 
-// Same thresholds and colours as the admin panel's lead list score bar.
-const getScoreColorClass = (score: number) => {
-  if (score < 30) return "bg-blue-500";
-  if (score < 50) return "bg-green-500";
-  if (score < 80) return "bg-amber-500";
-  return "bg-red-500";
-};
-
-const getScoreTextColorClass = (score: number) => {
-  if (score < 30) return "text-blue-600";
-  if (score < 50) return "text-green-600";
-  if (score < 80) return "text-amber-600";
-  return "text-red-600";
-};
+// Shared lead score colour scale (same as the admin panel).
+const getScoreColorClass = (score: number) => getScoreTone(score).bar;
+const getScoreTextColorClass = (score: number) => getScoreTone(score).text;
 
 export default function ScoreBar({ score }: { score: number }) {
   const value = Math.max(0, Math.min(100, score));
