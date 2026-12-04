@@ -37,8 +37,14 @@ import MoveToOrdersDialog from "@/components/leads/move-to-orders-dialog";
 import LeadLifecycleStatusSelect from "@/components/leads/lead-lifecycle-status-select";
 import BuildingTypeSelector from "@/components/building-type-selector";
 import BusinessUnitSelector from "@/components/business-unit-selector";
+import ScoreRangeFilter from "@/components/leads/score-range-filter";
+import ScoreGuideButton from "@/components/leads/score-guide-button";
+import ScoreBar from "@/components/leads/score-bar";
+import { scoreRangeToParams, type ScoreRange } from "@/modules/leads/score-range";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { formatInstallAddress } from "@/lib/address";
+import ChannelBadge from "@/components/leads/channel-badge";
+import { getCustomerFullName, getLeadSourceBadge } from "@/lib/chat-source";
 import SuccessDialog from "@/components/success-dialog";
 import ProgressDots from "@/components/ui/progress-dots";
 import {
@@ -101,6 +107,7 @@ export default function LeadsPage() {
   const [businessUnit, setBusinessUnit] = useState("all");
   const [projectValue, setProjectValue] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [scoreRange, setScoreRange] = useState<ScoreRange | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const isFilterApplied = isArchived
@@ -110,6 +117,7 @@ export default function LeadsPage() {
       businessUnit !== "all" ||
       projectValue !== "all" ||
       statusFilter !== "all" ||
+      scoreRange !== null ||
       startDate !== undefined ||
       endDate !== undefined;
 
@@ -119,6 +127,7 @@ export default function LeadsPage() {
     setBusinessUnit("all");
     setProjectValue("all");
     setStatusFilter("all");
+    setScoreRange(null);
     setPeriod(undefined);
     setStartDate(undefined);
     setEndDate(undefined);
@@ -159,6 +168,7 @@ export default function LeadsPage() {
     lifecycleStatus: statusFilter === "all" ? undefined : statusFilter,
     startDate,
     endDate,
+    ...scoreRangeToParams(scoreRange),
   });
 
   const { data: archivedResponse, isPending: archivedLoading } = useArchivedLeadsQuery(
@@ -196,6 +206,7 @@ export default function LeadsPage() {
     businessUnit,
     projectValue,
     statusFilter,
+    scoreRange,
     searchQuery,
     startDate,
     endDate,
@@ -229,6 +240,7 @@ export default function LeadsPage() {
         lifecycleStatus: statusFilter === "all" ? undefined : statusFilter,
         startDate,
         endDate,
+        ...scoreRangeToParams(scoreRange),
       });
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -449,6 +461,18 @@ export default function LeadsPage() {
                   placeholder="All Status"
                   allLabel="All Status"
                 />
+
+                <div className="flex w-full items-center gap-1 sm:w-auto">
+                  <ScoreRangeFilter
+                    value={scoreRange}
+                    onChange={(val) => {
+                      setScoreRange(val);
+                      setCurrentPage(1);
+                    }}
+                    triggerClassName="flex-1 sm:w-40 sm:flex-none bg-white"
+                  />
+                  <ScoreGuideButton />
+                </div>
               </>
             )}
 
@@ -488,6 +512,9 @@ export default function LeadsPage() {
                     PROGRESS
                   </TableHead>
                   <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    SCORE
+                  </TableHead>
+                  <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     STATUS
                   </TableHead>
                   <TableHead className="px-3 py-2 sm:px-6 sm:py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -508,7 +535,7 @@ export default function LeadsPage() {
                 {isTableLoading ? (
                   <TableRow>
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="px-6 py-12 text-center text-gray-500"
                     >
                       Loading leads...
@@ -531,7 +558,8 @@ export default function LeadsPage() {
                       <TableCell className="">
                         <div className="flex flex-col">
                           <span className="font-semibold text-gray-900">
-                            {lead.customerId?.firstName ?? ""}
+                            {/* Blank / "Facebook" placeholder names (Messenger) show as Unknown Customer. */}
+                            {getCustomerFullName(lead.customerId) || "Unknown Customer"}
                           </span>
                           <span className="text-sm text-gray-700">
                             {getLeadProjectName(lead)}
@@ -546,6 +574,15 @@ export default function LeadsPage() {
                             >
                               {lead.businessUnitLabel || (lead.businessUnit ? formatBusinessUnit(lead.businessUnit) : "Not set")}
                             </Badge>
+                            {(() => {
+                              const sourceBadge = getLeadSourceBadge(lead.source);
+                              return sourceBadge ? (
+                                <ChannelBadge
+                                  source={sourceBadge.source}
+                                  label={sourceBadge.label}
+                                />
+                              ) : null;
+                            })()}
                             <span className="text-xs text-gray-500">
                               · {lead.buildingType || "-"} · {formatInstallAddress(lead.installAddress, lead.location)}
                             </span>
@@ -555,6 +592,10 @@ export default function LeadsPage() {
 
                       <TableCell className="">
                         <ProgressDots rawStatus={lead.lifecycleStatus} />
+                      </TableCell>
+
+                      <TableCell className="">
+                        <ScoreBar score={lead.leadScoring?.score ?? 0} />
                       </TableCell>
 
                       <TableCell className="">
@@ -684,7 +725,7 @@ export default function LeadsPage() {
                 ) : (
                   <TableRow>
                     <TableCell
-                      colSpan={8}
+                      colSpan={9}
                       className="px-6 py-12 text-center text-gray-500"
                     >
                       <div className="flex flex-col items-center">
