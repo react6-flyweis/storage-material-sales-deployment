@@ -37,6 +37,8 @@ import MoveToOrdersDialog from "@/components/leads/move-to-orders-dialog";
 import LeadLifecycleStatusSelect from "@/components/leads/lead-lifecycle-status-select";
 import BuildingTypeSelector from "@/components/building-type-selector";
 import BusinessUnitSelector from "@/components/business-unit-selector";
+import ScoreRangeFilter from "@/components/leads/score-range-filter";
+import { scoreRangeToParams, type ScoreRange } from "@/modules/leads/score-range";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
 import { formatInstallAddress } from "@/lib/address";
 import ChannelBadge from "@/components/leads/channel-badge";
@@ -103,6 +105,7 @@ export default function LeadsPage() {
   const [businessUnit, setBusinessUnit] = useState("all");
   const [projectValue, setProjectValue] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [scoreRange, setScoreRange] = useState<ScoreRange | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   const isFilterApplied = isArchived
@@ -112,6 +115,7 @@ export default function LeadsPage() {
       businessUnit !== "all" ||
       projectValue !== "all" ||
       statusFilter !== "all" ||
+      scoreRange !== null ||
       startDate !== undefined ||
       endDate !== undefined;
 
@@ -121,6 +125,7 @@ export default function LeadsPage() {
     setBusinessUnit("all");
     setProjectValue("all");
     setStatusFilter("all");
+    setScoreRange(null);
     setPeriod(undefined);
     setStartDate(undefined);
     setEndDate(undefined);
@@ -161,6 +166,7 @@ export default function LeadsPage() {
     lifecycleStatus: statusFilter === "all" ? undefined : statusFilter,
     startDate,
     endDate,
+    ...scoreRangeToParams(scoreRange),
   });
 
   const { data: archivedResponse, isPending: archivedLoading } = useArchivedLeadsQuery(
@@ -198,6 +204,7 @@ export default function LeadsPage() {
     businessUnit,
     projectValue,
     statusFilter,
+    scoreRange,
     searchQuery,
     startDate,
     endDate,
@@ -465,6 +472,17 @@ export default function LeadsPage() {
             )}
           </div>
         </div>
+
+        {!isArchived && (
+          <ScoreRangeFilter
+            value={scoreRange}
+            onChange={(val) => {
+              setScoreRange(val);
+              setCurrentPage(1);
+            }}
+            className="-mt-4 lg:justify-end"
+          />
+        )}
 
         {/* Table */}
         <Card className="p-0" data-tour="leads-table">
