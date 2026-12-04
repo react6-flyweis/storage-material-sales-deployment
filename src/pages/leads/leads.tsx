@@ -460,6 +460,15 @@ export default function LeadsPage() {
                   placeholder="All Status"
                   allLabel="All Status"
                 />
+
+                <ScoreRangeFilter
+                  value={scoreRange}
+                  onChange={(val) => {
+                    setScoreRange(val);
+                    setCurrentPage(1);
+                  }}
+                  triggerClassName="w-full sm:w-40 bg-white"
+                />
               </>
             )}
 
@@ -474,17 +483,6 @@ export default function LeadsPage() {
             )}
           </div>
         </div>
-
-        {!isArchived && (
-          <ScoreRangeFilter
-            value={scoreRange}
-            onChange={(val) => {
-              setScoreRange(val);
-              setCurrentPage(1);
-            }}
-            className="-mt-4 lg:justify-end"
-          />
-        )}
 
         {/* Table */}
         <Card className="p-0" data-tour="leads-table">
