@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -28,8 +28,10 @@ import EditCustomerNameDialog from "@/components/leads/edit-customer-name-dialog
 import AiTakeoverDialog from "@/components/leads/ai-takeover-dialog";
 import SuccessDialog from "@/components/success-dialog";
 import ChatAttachments from "@/components/leads/chat-attachments";
+import MessageInfoPopover from "@/components/leads/message-info-popover";
 import LinkifiedText from "@/components/leads/linkified-text";
 import { getMessageBodyText } from "@/lib/chat-message-body";
+import { formatChatDayLabel, isNewChatDay } from "@/lib/chat-date";
 import { useAiTakeoverMutation } from "@/modules/leads/leads.hooks";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { toast } from "sonner";
@@ -83,6 +85,8 @@ type ChatMessage = {
   sourceLabel: string;
   attachments: ChatAttachment[];
   links: string[];
+  /** Staff messages: read by the customer (backend currently always sends false). */
+  isRead?: boolean;
 };
 
 // type Lead = {
@@ -141,6 +145,7 @@ type LeadChatMessagePayload = {
   channel?: string | null;
   attachments?: ChatAttachment[];
   links?: string[];
+  isRead?: boolean;
 };
 
 type ChatStatusSocketPayload = {
@@ -200,6 +205,7 @@ function toChatMessage(
     sourceLabel: getMessageSourceLabel(message),
     attachments,
     links,
+    isRead: typeof message.isRead === "boolean" ? message.isRead : undefined,
   } satisfies ChatMessage;
 }
 
@@ -820,7 +826,7 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
           </div>
         ) : (
           <div className="space-y-4">
-            {messages.map((message) => {
+            {messages.map((message, index) => {
               // Staff replies (sales or admin) render on the right.
               const isSalesMessage =
                 message.senderType === "sales" || message.senderType === "admin";
@@ -839,72 +845,95 @@ export default function ChatCard({ lead, customer, recentMessages }: Props) {
                     ? (message.senderName ?? customerName)
                     : "";
               // : lead.projectName;
+              const showDaySeparator = isNewChatDay(
+                message.createdAt,
+                messages[index - 1]?.createdAt,
+              );
+              const dayLabel = showDaySeparator ? formatChatDayLabel(message.createdAt) : "";
 
               return (
-                <div
-                  key={message.id}
-                  className={`flex gap-2 ${isSalesMessage ? "justify-end" : "justify-start"}`}
-                >
-                  {!isSalesMessage ? (
-                    <Avatar
-                      className={`h-8 w-8 shrink-0 ${isAiMessage ? "bg-blue-50" : "bg-gray-100"}`}
-                    >
-                      <AvatarFallback
-                        className={`text-xs ${isAiMessage ? "text-blue-700" : "text-gray-600"}`}
+                <Fragment key={message.id}>
+                  {dayLabel && (
+                    <div className="sticky top-0 z-[1] flex justify-center py-1" role="separator">
+                      <span className="rounded-full border border-gray-200 bg-white/95 px-3 py-0.5 text-[11px] font-medium text-gray-600 shadow-sm">
+                        {dayLabel}
+                      </span>
+                    </div>
+                  )}
+                  <div
+                    className={`flex gap-2 ${isSalesMessage ? "justify-end" : "justify-start"}`}
+                  >
+                    {!isSalesMessage ? (
+                      <Avatar
+                        className={`h-8 w-8 shrink-0 ${isAiMessage ? "bg-blue-50" : "bg-gray-100"}`}
                       >
-                        {isAiMessage
-                          ? "AI"
-                          : message.senderType === "customer"
-                            ? getInitials(hasRealName ? customerName : "")
-                            : getInitials(
-                              getLeadProjectName(lead as Record<string, unknown>, customer),
-                              "",
-                            )}
-                      </AvatarFallback>
-                    </Avatar>
-                  ) : null}
+                        <AvatarFallback
+                          className={`text-xs ${isAiMessage ? "text-blue-700" : "text-gray-600"}`}
+                        >
+                          {isAiMessage
+                            ? "AI"
+                            : message.senderType === "customer"
+                              ? getInitials(hasRealName ? customerName : "")
+                              : getInitials(
+                                getLeadProjectName(lead as Record<string, unknown>, customer),
+                                "",
+                              )}
+                        </AvatarFallback>
+                      </Avatar>
+                    ) : null}
 
-                  <div className="flex max-w-[70%] flex-col gap-1">
-                    <div
-                      className={`text-sm font-medium text-gray-700 ${isSalesMessage ? "text-right" : "text-left"
-                        }`}
-                    >
-                      {senderLabel}
+                    <div className="flex max-w-[70%] flex-col gap-1">
+                      <div
+                        className={`text-sm font-medium text-gray-700 ${isSalesMessage ? "text-right" : "text-left"
+                          }`}
+                      >
+                        {senderLabel}
+                      </div>
+                      <div
+                        className={`whitespace-pre-wrap rounded-lg p-3 text-sm ${isSalesMessage
+                          ? "rounded-br-sm bg-blue-600 text-white"
+                          : isAiMessage
+                            ? "rounded-bl-sm bg-blue-50 text-blue-950"
+                            : "rounded-bl-sm bg-gray-100 text-gray-900"
+                          }`}
+                      >
+                        {attachments.length > 0 && (
+                          <ChatAttachments attachments={attachments} tone={tone} />
+                        )}
+                        {bodyText && (
+                          <div className={attachments.length > 0 ? "mt-2" : undefined}>
+                            <LinkifiedText text={bodyText} links={message.links} tone={tone} />
+                          </div>
+                        )}
+                      </div>
+                      <div
+                        className={`flex items-center gap-1.5 text-xs text-gray-400 ${isSalesMessage ? "justify-end" : "justify-start"
+                          }`}
+                      >
+                        <ChannelBadge source={message.source} label={message.sourceLabel} />
+                        <span>{formatMessageTime(message.createdAt)}</span>
+                        <MessageInfoPopover
+                          message={message}
+                          fallbackSenderName={
+                            isSalesMessage
+                              ? senderLabel
+                              : message.senderType === "customer" && hasRealName
+                                ? customerName
+                                : undefined
+                          }
+                        />
+                      </div>
                     </div>
-                    <div
-                      className={`whitespace-pre-wrap rounded-lg p-3 text-sm ${isSalesMessage
-                        ? "rounded-br-sm bg-blue-600 text-white"
-                        : isAiMessage
-                          ? "rounded-bl-sm bg-blue-50 text-blue-950"
-                          : "rounded-bl-sm bg-gray-100 text-gray-900"
-                        }`}
-                    >
-                      {attachments.length > 0 && (
-                        <ChatAttachments attachments={attachments} tone={tone} />
-                      )}
-                      {bodyText && (
-                        <div className={attachments.length > 0 ? "mt-2" : undefined}>
-                          <LinkifiedText text={bodyText} links={message.links} tone={tone} />
-                        </div>
-                      )}
-                    </div>
-                    <div
-                      className={`flex items-center gap-1.5 text-xs text-gray-400 ${isSalesMessage ? "justify-end" : "justify-start"
-                        }`}
-                    >
-                      <ChannelBadge source={message.source} label={message.sourceLabel} />
-                      <span>{formatMessageTime(message.createdAt)}</span>
-                    </div>
+
+                    {isSalesMessage ? (
+                      <Avatar className="h-8 w-8 shrink-0 bg-blue-100">
+                        <AvatarFallback className="text-xs text-blue-600">
+                          {message.senderType === "admin" ? "AD" : "SL"}
+                        </AvatarFallback>
+                      </Avatar>
+                    ) : null}
                   </div>
-
-                  {isSalesMessage ? (
-                    <Avatar className="h-8 w-8 shrink-0 bg-blue-100">
-                      <AvatarFallback className="text-xs text-blue-600">
-                        {message.senderType === "admin" ? "AD" : "SL"}
-                      </AvatarFallback>
-                    </Avatar>
-                  ) : null}
-                </div>
+                </Fragment>
               );
             })}
             <div ref={messagesEndRef} />
