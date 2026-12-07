@@ -1,3 +1,4 @@
+import { formatChatDayLabel } from "@/lib/chat-date";
 import React from "react";
 import { Megaphone, BarChart2, Hammer, Factory, DollarSign, UsersRound } from "lucide-react";
 import type { ChatUser } from "@/modules/team-chat/team-chat.api";
@@ -44,14 +45,5 @@ export const formatMessageTime = (dateStr?: string): string => {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 
-export const formatMessageDateHeader = (dateStr?: string): string => {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return "";
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) return "Today";
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
-};
+export const formatMessageDateHeader = (dateStr?: string): string =>
+  formatChatDayLabel(dateStr);
