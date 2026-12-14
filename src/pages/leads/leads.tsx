@@ -556,18 +556,24 @@ export default function LeadsPage() {
                       </TableCell>
 
                       <TableCell className="">
-                        <div className="flex flex-col">
-                          <span className="font-semibold text-gray-900">
+                        <div className="flex flex-col max-w-[360px]">
+                          <span
+                            className="font-semibold text-gray-900 truncate"
+                            title={getCustomerFullName(lead.customerId) || "Unknown Customer"}
+                          >
                             {/* Blank / "Facebook" placeholder names (Messenger) show as Unknown Customer. */}
                             {getCustomerFullName(lead.customerId) || "Unknown Customer"}
                           </span>
-                          <span className="text-sm text-gray-700">
+                          <span
+                            className="text-sm text-gray-700 truncate"
+                            title={getLeadProjectName(lead)}
+                          >
                             {getLeadProjectName(lead)}
                           </span>
                           <span className="text-xs text-gray-500">
                             {lead.jobId}
                           </span>
-                          <div className="flex items-center gap-1.5 mt-0.5">
+                          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
                             <Badge
                               variant="outline"
                               className="text-[11px] font-normal px-1.5 py-0 border-slate-300 text-slate-700 bg-slate-50"
@@ -583,7 +589,10 @@ export default function LeadsPage() {
                                 />
                               ) : null;
                             })()}
-                            <span className="text-xs text-gray-500">
+                            <span
+                              className="text-xs text-gray-500 truncate min-w-0"
+                              title={`${lead.buildingType || "-"} · ${formatInstallAddress(lead.installAddress, lead.location)}`}
+                            >
                               · {lead.buildingType || "-"} · {formatInstallAddress(lead.installAddress, lead.location)}
                             </span>
                           </div>
