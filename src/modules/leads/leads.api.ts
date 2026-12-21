@@ -1,4 +1,5 @@
 import { apiClient } from "@/modules/auth/auth.api";
+import type { LeadListFilters, ScoreRangeParams } from "./score-range";
 import type { AuthUser } from "../auth/auth.types";
 import type { LeadStatusType } from "./leads.utils";
 import type { InstallAddress } from "@/types/address.types";
@@ -64,6 +65,7 @@ export type LeadsListResponse = {
     total: number;
     page: number;
     limit: number;
+    listFilters?: LeadListFilters;
   };
 };
 
@@ -166,7 +168,7 @@ export type GetLeadsParams = {
   lifecycleStatus?: string;
   startDate?: string;
   endDate?: string;
-};
+} & ScoreRangeParams;
 
 export async function getLeadsProvider(params: GetLeadsParams) {
   const response = await apiClient.get<LeadsListResponse>("/api/sales/leads", {
@@ -345,7 +347,7 @@ export type ExportLeadsParams = {
   lifecycleStatus?: string;
   startDate?: string;
   endDate?: string;
-};
+} & ScoreRangeParams;
 
 export async function exportLeadsProvider(params?: ExportLeadsParams) {
   const response = await apiClient.get<string>("/api/sales/leads/export", {
@@ -662,6 +664,15 @@ export type LeadDetailPayments = {
   totalInvoices: number;
 };
 
+/** Media on a chat message (Messenger inbound). */
+export type ChatAttachment = {
+  type: "image" | "video" | "audio" | "file";
+  /** S3 public URL when AWS is configured; otherwise a short-lived Facebook CDN URL. */
+  url: string;
+  title?: string;
+  mimeType?: string;
+};
+
 export type LeadDetailMessage = {
   _id?: string;
   messageId?: string;
@@ -690,6 +701,10 @@ export type LeadDetailMessage = {
   channel?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  /** Images / files / video the customer sent. Missing on older rows — treat as []. */
+  attachments?: ChatAttachment[];
+  /** http(s) URLs the server parsed out of `content`. Missing on older rows — treat as []. */
+  links?: string[];
 };
 
 export type AiScriptMessage = {

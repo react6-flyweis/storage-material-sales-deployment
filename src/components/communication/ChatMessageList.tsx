@@ -10,7 +10,9 @@ import {
   ExternalLink,
 } from "lucide-react";
 import type { TeamMessage } from "@/types/communication";
+import type { ChatGroupMember } from "@/modules/team-chat/team-chat.api";
 import { formatMessageTime, formatMessageDateHeader } from "./types";
+import TeamMessageInfoPopover, { type TeamChatType } from "./TeamMessageInfoPopover";
 
 interface ChatMessageListProps {
   messages: TeamMessage[];
@@ -19,6 +21,9 @@ interface ChatMessageListProps {
   currentUserName?: string;
   currentUserRole?: string;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
+  /** Roles beside names are only shown in group chats. */
+  chatType?: TeamChatType;
+  groupMembers?: ChatGroupMember[];
 }
 
 export const ChatMessageList: React.FC<ChatMessageListProps> = ({
@@ -27,6 +32,8 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
   currentUserId,
   currentUserName,
   messagesEndRef,
+  chatType,
+  groupMembers,
 }) => {
   return (
     <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4">
@@ -70,6 +77,12 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
             formatMessageDateHeader(prevMsg.createdAt) !==
               formatMessageDateHeader(msg.createdAt);
 
+          const senderLabel = isActuallyMe
+            ? "You"
+            : isFromOurSide
+              ? msg.senderName || "Other Employee"
+              : msg.senderName || "Customer";
+
           const isRead =
             msg.isReadByCustomer ||
             (msg.readBy && msg.readBy.length > 0) ||
@@ -97,19 +110,21 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
                       <span className="text-xs text-slate-400 font-medium">You</span>
                     ) : (
                       <span className="text-xs text-slate-500 font-medium">
-                        {msg.senderName || "Other Employee"}
-                        <span className="text-[10px] text-slate-400 ml-1">
-                          ({msg.senderRole || (msg.senderType === "admin" ? "Admin" : "Sales")})
-                        </span>
+                        {senderLabel}
+                        {chatType === "group" && (
+                          <span className="text-[10px] text-slate-400 ml-1">
+                            ({msg.senderRole || (msg.senderType === "admin" ? "Admin" : "Sales")})
+                          </span>
+                        )}
                       </span>
                     )}
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 mb-1 pl-1">
                     <span className="text-xs font-semibold text-slate-700">
-                      {msg.senderName || "Customer"}
+                      {senderLabel}
                     </span>
-                    {msg.senderRole && (
+                    {chatType === "group" && msg.senderRole && (
                       <span className="text-[10px] text-slate-400">
                         • {msg.senderRole}
                       </span>
@@ -199,6 +214,14 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
                       </Link>
                     )}
                     <span>{formatMessageTime(msg.createdAt)}</span>
+                    <TeamMessageInfoPopover
+                      message={msg}
+                      chatType={chatType}
+                      isMe={isFromOurSide}
+                      senderLabel={senderLabel}
+                      groupMembers={groupMembers}
+                      onDark={isFromOurSide}
+                    />
                     {isFromOurSide && (
                       <span>
                         {msg.status === "pending" ? (
