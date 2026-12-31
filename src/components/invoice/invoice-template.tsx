@@ -102,9 +102,36 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
   const deposit = invoice?.depositAmount ?? total * 0.25;
   const stages = paymentSchedule?.stages ?? [];
 
+  const brand =
+    invoice?.companyBrand === "SM" || invoice?.company?.key === "SM"
+      ? "SM"
+      : "SBD";
   const sellerAddress = invoice?.billingAddress;
-  const sellerCompanyName = sellerAddress?.companyName || "STEEL BUILDING DEPOT";
-  const sellerLines = getAddressLines(sellerAddress, DEFAULT_COMPANY_ADDRESS_LINES);
+  const sellerCompanyName =
+    invoice?.company?.name ||
+    sellerAddress?.companyName ||
+    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
+  const brandEmail =
+    invoice?.company?.email ||
+    (brand === "SM"
+      ? "travis@storagematerials.com"
+      : "info@steelbuildingdepot.com");
+  const brandWebsite =
+    invoice?.company?.website ||
+    (brand === "SM"
+      ? "www.storagematerials.com"
+      : "www.steelbuildingdepot.com");
+  const baseAddressLines =
+    invoice?.company?.addressLines && invoice.company.addressLines.length > 0
+      ? invoice.company.addressLines
+      : getAddressLines(sellerAddress, DEFAULT_COMPANY_ADDRESS_LINES.slice(0, 3));
+  const sellerLines = [
+    ...baseAddressLines.filter(
+      (l) => l !== brandEmail && l !== brandWebsite,
+    ),
+    brandEmail,
+    brandWebsite,
+  ];
 
   const recipientAddress = invoice?.recipientAddress;
   const customerObj =
@@ -145,11 +172,28 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <div className="flex items-center shrink-0">
-              <img
-                src={logo}
-                alt="Logo"
-                className="h-10 max-w-56 object-contain object-left"
-              />
+              {invoice?.company?.logoUrl ? (
+                <img
+                  src={invoice.company.logoUrl}
+                  alt={sellerCompanyName}
+                  className="h-10 max-w-56 object-contain object-left"
+                />
+              ) : brand === "SM" ? (
+                <div className="flex flex-col">
+                  <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
+                    Storage Materials
+                  </span>
+                  <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
+                    Steel Investments LLC
+                  </span>
+                </div>
+              ) : (
+                <img
+                  src={logo}
+                  alt="Steel Building Depot Logo"
+                  className="h-10 max-w-56 object-contain object-left"
+                />
+              )}
             </div>
           </div>
 
