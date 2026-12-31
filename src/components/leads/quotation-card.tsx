@@ -300,6 +300,7 @@ const materialConfigs = [
 interface ExtendedQuotation extends LeadDetailQuotation {
   clientNotes?: string;
   totalArea?: string | number;
+  psf?: number | null;
   roofLiveLoad?: string;
   deadLoad?: string;
   exposure?: string;
@@ -462,15 +463,18 @@ export default function QuotationCard({
     },
     pricing: {
       ...defaultQuotationData.pricing,
-      metrics: {
-        totalCogs: quotation?.basePrice
-          ? `$ ${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : "—",
-        cogsPsf:
-          quotation?.basePrice && (quotation?.sqft || lead?.sqft)
-            ? `$ ${(quotation.basePrice / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
+      metrics: (() => {
+        const areaSqft = Number(quotation?.totalArea) || 0;
+        return {
+          totalCogs: quotation?.basePrice
+            ? `$ ${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
             : "—",
-      },
+          cogsPsf:
+            quotation?.basePrice && areaSqft > 0
+              ? `$ ${(quotation.basePrice / areaSqft).toFixed(2)}`
+              : "—",
+        };
+      })(),
       cogsTable: [
         ...(quotation?.materialCost
           ? [{ description: "Material Cost", amount: `$${quotation.materialCost.toLocaleString()}` }]
@@ -488,47 +492,52 @@ export default function QuotationCard({
             }))
           : []),
       ],
-      pricingSummaryTable: [
-        {
-          description: "Total COGS",
-          rate: "-",
-          psf:
-            quotation?.basePrice && (quotation?.sqft || lead?.sqft)
-              ? `$ ${(quotation.basePrice / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
+      pricingSummaryTable: (() => {
+        const areaSqft = Number(quotation?.totalArea) || 0;
+        return [
+          {
+            description: "Total COGS",
+            rate: "-",
+            psf:
+              quotation?.basePrice && areaSqft > 0
+                ? `$ ${(quotation.basePrice / areaSqft).toFixed(2)}`
+                : "—",
+            amount: quotation?.basePrice
+              ? `$${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : "—",
-          amount: quotation?.basePrice
-            ? `$${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-            : "—",
-        },
-        {
-          description: "Markup",
-          rate:
-            quotation?.markupPercent
-              ? `${quotation.markupPercent}%`
-              : quotation?.basePrice && quotation?.maxPrice
-              ? `${Math.round(((quotation.maxPrice - quotation.basePrice) / quotation.basePrice) * 100)}%`
+          },
+          {
+            description: "Markup",
+            rate:
+              quotation?.markupPercent
+                ? `${quotation.markupPercent}%`
+                : quotation?.basePrice && quotation?.maxPrice
+                ? `${Math.round(((quotation.maxPrice - quotation.basePrice) / quotation.basePrice) * 100)}%`
+                : "—",
+            psf:
+              quotation?.basePrice && quotation?.maxPrice && areaSqft > 0
+                ? `$ ${((quotation.maxPrice - quotation.basePrice) / areaSqft).toFixed(2)}`
+                : "—",
+            amount:
+              quotation?.basePrice && quotation?.maxPrice
+                ? `$${(quotation.maxPrice - quotation.basePrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                : "—",
+          },
+          {
+            description: "Final Price (Including Markup)",
+            rate: "",
+            psf:
+              quotation?.psf != null
+                ? `$ ${Number(quotation.psf).toFixed(2)}`
+                : quotation?.maxPrice && areaSqft > 0
+                ? `$ ${(quotation.maxPrice / areaSqft).toFixed(2)}`
+                : "—",
+            amount: quotation?.maxPrice
+              ? `$${quotation.maxPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : "—",
-          psf:
-            quotation?.basePrice && quotation?.maxPrice && (quotation?.sqft || lead?.sqft)
-              ? `$ ${((quotation.maxPrice - quotation.basePrice) / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
-              : "—",
-          amount:
-            quotation?.basePrice && quotation?.maxPrice
-              ? `$${(quotation.maxPrice - quotation.basePrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-              : "—",
-        },
-        {
-          description: "Final Price (Including Markup)",
-          rate: "",
-          psf:
-            quotation?.maxPrice && (quotation?.sqft || lead?.sqft)
-              ? `$ ${(quotation.maxPrice / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
-              : "—",
-          amount: quotation?.maxPrice
-            ? `$${quotation.maxPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-            : "—",
-        },
-      ],
+          },
+        ];
+      })(),
       footerNote: quotation?.validTill
         ? `All prices are in ${quotation.currency || "USD"} and Valid till ${new Date(quotation.validTill).toLocaleDateString()}.`
         : "—",
@@ -645,12 +654,23 @@ export default function QuotationCard({
         {/* Inner Border (Rectangle 1) - inset by 1.5% */}
         <div className="absolute inset-[1.5%] border border-[rgba(105,105,105,0.3)] pointer-events-none z-30" />
 
-        {/* Logo (logo.57fddbf7 1) */}
-        <img
-          src={steelLogo}
-          alt="Steel Building Depot Logo"
-          className="absolute left-[6%] top-[6%] w-[38%] max-w-70 object-contain z-10"
-        />
+        {/* Logo */}
+        {quotation?.companyBrand === "SM" ? (
+          <div className="absolute left-[6%] top-[6%] z-10 flex flex-col">
+            <span className="text-xl md:text-2xl font-black tracking-tight text-[#04296B] uppercase leading-none">
+              Storage Materials
+            </span>
+            <span className="text-[11px] font-semibold tracking-widest text-slate-500 uppercase mt-1">
+              Steel Investments LLC
+            </span>
+          </div>
+        ) : (
+          <img
+            src={steelLogo}
+            alt="Steel Building Depot Logo"
+            className="absolute left-[6%] top-[6%] w-[38%] max-w-70 object-contain z-10"
+          />
+        )}
 
         {/* Left Side Content Container */}
         <div className="absolute left-[6.5%] top-[20%] w-[38%] h-[68%] flex flex-col justify-between z-10">

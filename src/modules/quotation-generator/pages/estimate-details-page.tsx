@@ -614,17 +614,15 @@ export function EstimateDetailPage() {
               </Button>
             )}
 
+          {/* TODO: Add Steel Building Depot | Storage Materials brand toggle here when effectiveQuotationId is present (PATCH /api/quotations/:quotationId/brand) once confirmed */}
+
           {/* Generate & Print PDF */}
           <Button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={isDownloadingPdf || effectiveStatus !== "approved"}
+            disabled={isDownloadingPdf}
             className="bg-[#2B6CB0] hover:bg-[#2C5282] text-white px-4 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-            title={
-              effectiveStatus !== "approved"
-                ? "PDF generation is disabled until the estimate is approved."
-                : "Generate and download or print PDF"
-            }
+            title="Generate and download or print PDF"
           >
             {isDownloadingPdf ? (
               <Loader2 className="h-4 w-4 animate-spin" />

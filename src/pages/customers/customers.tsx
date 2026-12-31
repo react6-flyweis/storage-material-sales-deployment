@@ -92,7 +92,7 @@ export default function CustomersPage() {
 
   const statCards = [
     {
-      title: "Total Customers",
+      title: "My Customers",
       value: customerStats?.total ?? 0,
       icon: UserPlus,
       iconColor: "text-blue-700",
@@ -207,8 +207,8 @@ export default function CustomersPage() {
           </div>
         </div>
 
-        <div data-tour="customers-table" className="overflow-hidden rounded bg-white">
-          <Table className="table-fixed">
+        <div data-tour="customers-table" className="overflow-x-auto rounded bg-white">
+          <Table>
             <TableHeader>
               <TableRow className="border-0 bg-[#fbfbfd] hover:bg-[#fbfbfd]">
                 <TableHead className="">Customer ID</TableHead>
@@ -265,11 +265,30 @@ export default function CustomersPage() {
                     key={customer._id}
                     className="border-0"
                   >
-                    <TableCell className="">{customer.customerId}</TableCell>
-                    <TableCell className="">{`${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim()}</TableCell>
-                    <TableCell className="">{customer.phone?.number ? `${customer.phone.countryCode || ""} ${customer.phone.number}`.trim() : "—"}</TableCell>
-                    <TableCell className="">{customer.email || "—"}</TableCell>
-                    <TableCell className="">{customer.inquiryFor}</TableCell>
+                    <TableCell className="whitespace-nowrap">{customer.customerId}</TableCell>
+                    <TableCell
+                      className="max-w-[200px] truncate"
+                      title={`${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim()}
+                    >
+                      {`${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim()}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {customer.phone?.number
+                        ? `${customer.phone.countryCode || ""} ${customer.phone.number}`.trim()
+                        : "—"}
+                    </TableCell>
+                    <TableCell
+                      className="max-w-[220px] truncate"
+                      title={customer.email || undefined}
+                    >
+                      {customer.email || "—"}
+                    </TableCell>
+                    <TableCell
+                      className="max-w-[180px] truncate"
+                      title={customer.inquiryFor || undefined}
+                    >
+                      {customer.inquiryFor || "—"}
+                    </TableCell>
                     <TableCell className="">
                       <Badge
                         className={cn("", getStatusClasses(customer.isActive ? "active" : "inactive"))}

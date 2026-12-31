@@ -9,7 +9,7 @@ import {
   ComboboxEmpty,
 } from "@/components/ui/combobox";
 import {
-  useSalesCustomersQuery,
+  useSalesCustomerLookupQuery,
   useCreateBasicCustomerMutation,
 } from "@/modules/customers/customers.hooks";
 import AddNewCustomerModal, {
@@ -42,7 +42,22 @@ export default function CustomerSelector({
   disabled,
   onAddNewCustomer,
 }: Props) {
-  const { data, isLoading } = useSalesCustomersQuery(1, 100);
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedCustomerState, setSelectedCustomerState] =
+    useState<Customer | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const { data, isLoading, isFetching } = useSalesCustomerLookupQuery(
+    debouncedSearch,
+    20,
+  );
   const createCustomerMutation = useCreateBasicCustomerMutation();
   const lastEmittedCustomerIdRef = useRef<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -53,16 +68,24 @@ export default function CustomerSelector({
       id: customer._id,
       customerId: customer.customerId,
       name:
+        customer.customerName ||
         `${customer.firstName ?? ""} ${customer.lastName ?? ""}`.trim() ||
         customer.customerId,
-      email: customer.email,
+      email: customer.email ?? undefined,
       phone: customer.phone,
     })) || [];
 
-  const customers = [...createdCustomers, ...apiCustomers];
+  const mergedCustomers = [...createdCustomers, ...apiCustomers];
+  const customers =
+    selectedCustomerState &&
+    selectedCustomerState.id === value &&
+    !mergedCustomers.some((c) => c.id === selectedCustomerState.id)
+      ? [selectedCustomerState, ...mergedCustomers]
+      : mergedCustomers;
 
   const selectedCustomer =
-    customers.find((customer) => customer.id === value) || null;
+    customers.find((customer) => customer.id === value) ||
+    (selectedCustomerState?.id === value ? selectedCustomerState : null);
 
   useEffect(() => {
     if (!selectedCustomer) {
@@ -103,6 +126,7 @@ export default function CustomerSelector({
       };
 
       setCreatedCustomers((prev) => [newCustomer, ...prev]);
+      setSelectedCustomerState(newCustomer);
       lastEmittedCustomerIdRef.current = newCustomer.id;
       onValueChange(newCustomer);
       onAddNewCustomer?.(newCustomer);
@@ -115,9 +139,14 @@ export default function CustomerSelector({
     <>
       <Combobox
         items={customers}
+        filter={null}
         itemToStringLabel={(customer: Customer) => customer.name}
         value={selectedCustomer}
+        onInputValueChange={(inputVal) => {
+          setSearchInput(inputVal);
+        }}
         onValueChange={(val: Customer | null | undefined) => {
+          setSelectedCustomerState(val ?? null);
           onValueChange(val);
         }}
       >
@@ -141,7 +170,9 @@ export default function CustomerSelector({
           </div>
 
           <ComboboxEmpty>
-            {isLoading ? "Loading customers..." : "No customer found"}
+            {isLoading || isFetching
+              ? "Searching customers..."
+              : "No customer found"}
           </ComboboxEmpty>
           <ComboboxList>
             {(customer: Customer) => (

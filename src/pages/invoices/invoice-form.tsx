@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useForm, useFieldArray, useWatch } from "react-hook-form";
 import { Calendar, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router";
@@ -576,11 +577,32 @@ export default function InvoiceForm({
     defaultValues: defaultFormValues,
   });
 
+  const [selectedBrand, setSelectedBrand] = useState<"SBD" | "SM" | undefined>(
+    undefined,
+  );
+  const [hasManualBrandSelection, setHasManualBrandSelection] = useState(false);
+
   const formValues = useWatch({ control }) as Partial<InvoiceFormValues>;
   const leadIdForSchedule = formValues?.leadId ?? defaultFormValues.leadId;
   const billingDefaultsQuery = useInvoiceBillingDefaultsQuery(
     leadIdForSchedule || undefined,
+    !isEdit ? selectedBrand : undefined,
   );
+
+  const companyBrand: "SBD" | "SM" = isEdit
+    ? selectedBrand ?? (invoice?.companyBrand === "SM" ? "SM" : "SBD")
+    : selectedBrand ??
+      (billingDefaultsQuery.data?.companyBrand === "SM" ? "SM" : "SBD");
+
+  useEffect(() => {
+    if (
+      !isEdit &&
+      !hasManualBrandSelection &&
+      billingDefaultsQuery.data?.companyBrand
+    ) {
+      setSelectedBrand(billingDefaultsQuery.data.companyBrand);
+    }
+  }, [isEdit, hasManualBrandSelection, billingDefaultsQuery.data?.companyBrand]);
   const leadScheduleQuery = usePaymentScheduleByLeadQuery(
     leadIdForSchedule || undefined,
     Boolean(leadIdForSchedule) && !isSummaryReadOnly,
@@ -592,6 +614,9 @@ export default function InvoiceForm({
 
   useEffect(() => {
     reset(invoiceToFormValues(invoice, paymentSchedule));
+    if (invoice?.companyBrand) {
+      setSelectedBrand(invoice.companyBrand === "SM" ? "SM" : "SBD");
+    }
     setPaymentScheduleId(
       paymentSchedule?._id ?? invoice?.paymentScheduleId ?? null,
     );
@@ -1258,6 +1283,7 @@ export default function InvoiceForm({
       billingAddress: billingAddressPayload,
       recipientAddress: recipientAddressPayload,
       bankDetails: bankDetailsPayload,
+      companyBrand,
       ...(finalPaymentScheduleId
         ? { paymentScheduleId: finalPaymentScheduleId }
         : {}),
@@ -1333,7 +1359,75 @@ export default function InvoiceForm({
               </p>
             )}
         </div>
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex flex-wrap items-center gap-3 ml-auto">
+          {(() => {
+            const isPaid =
+              isEdit && invoice?.status?.toLowerCase() === "paid";
+            return (
+              <div
+                className="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 p-0.5"
+                title={
+                  isPaid
+                    ? "Paid invoices can't change company"
+                    : "Switch invoice company brand"
+                }
+              >
+                {(
+                  [
+                    { value: "SBD", label: "Steel Building Depot" },
+                    { value: "SM", label: "Storage Materials" },
+                  ] as const
+                ).map((option) => {
+                  const isActive = companyBrand === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      disabled={
+                        isPaid ||
+                        isSummaryReadOnly ||
+                        editInvoiceMutation.isPending
+                      }
+                      onClick={async () => {
+                        if (companyBrand === option.value || isPaid) return;
+                        if (isEdit && invoice?._id) {
+                          try {
+                            await editInvoiceMutation.mutateAsync({
+                              invoiceId: invoice._id,
+                              payload: { companyBrand: option.value },
+                            });
+                            setHasManualBrandSelection(true);
+                            setSelectedBrand(option.value);
+                            setValue(
+                              "billingAddress.companyName",
+                              option.value === "SM"
+                                ? "STORAGE MATERIALS"
+                                : "STEEL BUILDING DEPOT",
+                            );
+                            toast.success(
+                              `Switched invoice to ${option.label}`,
+                            );
+                          } catch (err) {
+                            toast.error(getApiErrorMessage(err));
+                          }
+                        } else {
+                          setHasManualBrandSelection(true);
+                          setSelectedBrand(option.value);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                        isActive
+                          ? "bg-white text-gray-900 shadow-xs"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
           {isEdit && (
             <Button
               type="button"
@@ -1380,8 +1474,28 @@ export default function InvoiceForm({
         <div className="flex flex-col lg:flex-row justify-between gap-10 mb-12">
           {/* Left: Organization Info */}
           <div className="space-y-4">
+            {(billingDefaultsQuery.data?.company?.logoUrl ||
+              invoice?.company?.logoUrl) && (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center shrink-0">
+                  <img
+                    src={
+                      billingDefaultsQuery.data?.company?.logoUrl ||
+                      invoice?.company?.logoUrl ||
+                      ""
+                    }
+                    alt={billingAddress.companyName || "Company Logo"}
+                    className="h-10 max-w-56 object-contain object-left"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="text-base font-bold text-gray-900 tracking-tight">
-              {billingAddress.companyName || "STEEL BUILDING DEPOT"}
+              {billingAddress.companyName ||
+                (companyBrand === "SM"
+                  ? "STORAGE MATERIALS"
+                  : "STEEL BUILDING DEPOT")}
             </div>
 
             <div className="text-sm text-gray-600 leading-relaxed space-y-0.5">
@@ -1412,8 +1526,18 @@ export default function InvoiceForm({
               ) : (
                 <div>United States</div>
               )}
-              <div>info@steelbuildingdepot.com</div>
-              <div>www.steelbuildingdepot.com</div>
+              <div>
+                {billingDefaultsQuery.data?.company?.email ||
+                  (companyBrand === "SM"
+                    ? "travis@storagematerials.com"
+                    : "info@steelbuildingdepot.com")}
+              </div>
+              <div>
+                {billingDefaultsQuery.data?.company?.website ||
+                  (companyBrand === "SM"
+                    ? "www.storagematerials.com"
+                    : "www.steelbuildingdepot.com")}
+              </div>
             </div>
 
             {!isSummaryReadOnly && (

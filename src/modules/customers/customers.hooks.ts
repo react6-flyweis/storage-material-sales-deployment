@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -10,6 +11,7 @@ import {
   getSalesCustomerDetailProvider,
   getSalesCustomerProjectsProvider,
   getSalesCustomersProvider,
+  getSalesCustomerLookupProvider,
   getCustomerDocumentsProvider,
   createCustomerDocumentProvider,
   deleteCustomerDocumentProvider,
@@ -40,6 +42,14 @@ export function useSalesCustomersQuery(page = 1, limit = 20, search?: string) {
   return useQuery({
     queryKey: ["customers", "list", page, limit, search],
     queryFn: () => getSalesCustomersProvider(page, limit, search),
+  });
+}
+
+export function useSalesCustomerLookupQuery(search?: string, limit = 20) {
+  return useQuery({
+    queryKey: ["customers", "sales-lookup", search ?? "", limit],
+    queryFn: () => getSalesCustomerLookupProvider(search, limit),
+    placeholderData: keepPreviousData,
   });
 }
 

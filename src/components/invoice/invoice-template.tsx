@@ -1,4 +1,3 @@
-import logo from "@/assets/steel-building-depot-logo.png";
 import type {
   InvoiceDocument,
   InvoiceAddress,
@@ -102,9 +101,36 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
   const deposit = invoice?.depositAmount ?? total * 0.25;
   const stages = paymentSchedule?.stages ?? [];
 
+  const brand =
+    invoice?.companyBrand === "SM" || invoice?.company?.key === "SM"
+      ? "SM"
+      : "SBD";
   const sellerAddress = invoice?.billingAddress;
-  const sellerCompanyName = sellerAddress?.companyName || "STEEL BUILDING DEPOT";
-  const sellerLines = getAddressLines(sellerAddress, DEFAULT_COMPANY_ADDRESS_LINES);
+  const sellerCompanyName =
+    invoice?.company?.name ||
+    sellerAddress?.companyName ||
+    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
+  const brandEmail =
+    invoice?.company?.email ||
+    (brand === "SM"
+      ? "travis@storagematerials.com"
+      : "info@steelbuildingdepot.com");
+  const brandWebsite =
+    invoice?.company?.website ||
+    (brand === "SM"
+      ? "www.storagematerials.com"
+      : "www.steelbuildingdepot.com");
+  const baseAddressLines =
+    invoice?.company?.addressLines && invoice.company.addressLines.length > 0
+      ? invoice.company.addressLines
+      : getAddressLines(sellerAddress, DEFAULT_COMPANY_ADDRESS_LINES.slice(0, 3));
+  const sellerLines = [
+    ...baseAddressLines.filter(
+      (l) => l !== brandEmail && l !== brandWebsite,
+    ),
+    brandEmail,
+    brandWebsite,
+  ];
 
   const recipientAddress = invoice?.recipientAddress;
   const customerObj =
@@ -143,15 +169,17 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
       <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-16 mb-16 items-start">
         {/* Seller / Billing Address */}
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center shrink-0">
-              <img
-                src={logo}
-                alt="Logo"
-                className="h-10 max-w-56 object-contain object-left"
-              />
+          {invoice?.company?.logoUrl && (
+            <div className="flex items-center gap-2">
+              <div className="flex items-center shrink-0">
+                <img
+                  src={invoice.company.logoUrl}
+                  alt={sellerCompanyName}
+                  className="h-10 max-w-56 object-contain object-left"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div>
             <h2 className="text-xs font-bold text-gray-800 uppercase tracking-wide">

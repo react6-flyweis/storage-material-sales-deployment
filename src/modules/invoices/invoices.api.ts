@@ -117,7 +117,21 @@ export type InvoiceBankDetails = {
   paymentInstructions?: string;
 };
 
+export type InvoiceCompanyBrand = "SBD" | "SM";
+
+export type InvoiceCompanyInfo = {
+  key: InvoiceCompanyBrand;
+  name: string;
+  addressLines?: string[];
+  email?: string;
+  website?: string;
+  logoUrl?: string;
+};
+
 export type InvoiceBillingDefaults = {
+  companyBrand?: InvoiceCompanyBrand;
+  company?: InvoiceCompanyInfo;
+  companies?: InvoiceCompanyInfo[];
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
@@ -163,6 +177,8 @@ export type InvoiceDocument = {
   lineItems?: InvoiceLineItem[] | null;
   createdBy?: InvoiceReferencePerson | string | null;
   paidBy?: InvoiceReferencePerson | string | null;
+  companyBrand?: InvoiceCompanyBrand | null;
+  company?: InvoiceCompanyInfo | null;
   billingAddress?: InvoiceAddress | null;
   recipientAddress?: InvoiceAddress | null;
   bankDetails?: InvoiceBankDetails | null;
@@ -310,6 +326,7 @@ export type CreateInvoiceDraftPayload = {
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
+  companyBrand?: InvoiceCompanyBrand;
 };
 
 export type CreateInvoiceDraftResponse = {
@@ -329,12 +346,18 @@ export type CreateInvoiceDraftResponse = {
 
 export async function getInvoiceBillingDefaultsProvider(
   leadId?: string,
+  companyBrand?: InvoiceCompanyBrand,
 ): Promise<InvoiceBillingDefaults> {
+  const params: Record<string, string> = {};
+  if (leadId) params.leadId = leadId;
+  if (companyBrand) params.companyBrand = companyBrand;
+  const queryParams = Object.keys(params).length > 0 ? params : undefined;
+
   try {
     const response = await apiClient.get<InvoiceBillingDefaultsResponse>(
       "/api/common/invoices/billing-defaults",
       {
-        params: leadId ? { leadId } : undefined,
+        params: queryParams,
       },
     );
     return response.data.data;
@@ -344,7 +367,7 @@ export async function getInvoiceBillingDefaultsProvider(
       const fallbackResponse = await apiClient.get<InvoiceBillingDefaultsResponse>(
         "/api/invoices/billing-defaults",
         {
-          params: leadId ? { leadId } : undefined,
+          params: queryParams,
         },
       );
       return fallbackResponse.data.data;
@@ -462,7 +485,7 @@ export async function createInvoiceDraftProvider(
 
 export async function editInvoiceDraftProvider(
   invoiceId: string,
-  payload: CreateInvoiceDraftPayload,
+  payload: Partial<CreateInvoiceDraftPayload>,
 ) {
   try {
     const response = await apiClient.put<CreateInvoiceDraftResponse>(

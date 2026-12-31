@@ -25,6 +25,23 @@ export type LeadLifecycleStep = {
   date?: string;
 };
 
+const POST_SALES_STAGES = new Set([
+  "drawings_received",
+  "bom_received",
+  "bom_review",
+  "material_check",
+  "production_planning",
+  "fabrication_started",
+  "quality_inspection",
+  "packing_bundling",
+  "shipper_prepared",
+  "ready_for_delivery",
+  "dispatched",
+  "delivered",
+]);
+
+export const LEAD_LIFECYCLE_TOTAL_STEPS = LEAD_LIFECYCLE_STATUSES.length;
+
 export const LEAD_LIFECYCLE_STEPS: LeadLifecycleStep[] =
   LEAD_LIFECYCLE_STATUSES.map((status, index) => ({
     id: index + 1,
@@ -35,11 +52,45 @@ export const LEAD_LIFECYCLE_STEPS: LeadLifecycleStep[] =
 export const getLeadLifecycleStepId = (status?: string | null) => {
   if (!status) return 1;
 
+  const normalized = status.toLowerCase().trim();
   const index = LEAD_LIFECYCLE_STATUSES.findIndex(
-    (item) => item.value === status,
+    (item) => item.value === normalized,
   );
 
-  return index >= 0 ? index + 1 : 1;
+  if (index >= 0) return index + 1;
+
+  if (POST_SALES_STAGES.has(normalized)) return LEAD_LIFECYCLE_TOTAL_STEPS;
+
+  if (normalized.includes("released_to_plant")) return 9;
+  if (normalized.includes("sent_to_admin")) return 8;
+  if (normalized.includes("converted_to_po")) return 7;
+  if (normalized.includes("payment")) return 6;
+  if (normalized.includes("closed")) return 5;
+  if (normalized.includes("negotiation")) return 4;
+  if (normalized.includes("proposal") || normalized.includes("quotation")) {
+    return 3;
+  }
+  if (normalized.includes("requirements")) return 2;
+
+  return 1;
+};
+
+export const getLeadLifecycleProgress = (status?: string | null) => {
+  const currentStep = getLeadLifecycleStepId(status);
+  const totalSteps = LEAD_LIFECYCLE_TOTAL_STEPS;
+  const currentStepObj =
+    LEAD_LIFECYCLE_STEPS[currentStep - 1] ?? LEAD_LIFECYCLE_STEPS[0];
+  const nextStepObj = LEAD_LIFECYCLE_STEPS[currentStep] ?? null;
+
+  return {
+    currentStep,
+    totalSteps,
+    currentStepLabel: getLeadLifecycleStatusLabel(currentStepObj.value),
+    nextStepLabel: nextStepObj
+      ? getLeadLifecycleStatusLabel(nextStepObj.value)
+      : "No further steps",
+    steps: LEAD_LIFECYCLE_STEPS,
+  };
 };
 
 export const getLeadLifecycleStatusLabel = (status?: string | null) => {

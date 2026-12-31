@@ -16,6 +16,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import {
   useQuotationQuery,
   useSubmitQuotationForApprovalMutation,
+  useUpdateQuotationBrandMutation,
 } from "@/modules/quotations/quotations.hooks";
 import { useLeadDetailQuery } from "@/modules/leads/leads.hooks";
 import { SubmitApprovalModal } from "@/modules/quotation-generator/components/submit-approval-modal";
@@ -53,6 +54,7 @@ export default function QuotationDetailsPage() {
     useLoadEstimateToEditor();
 
   const submitApprovalMutation = useSubmitQuotationForApprovalMutation();
+  const updateBrandMutation = useUpdateQuotationBrandMutation();
 
   // Fetch quotation details with includeEstimate=true and includeDocuments=true
   const {
@@ -178,12 +180,39 @@ export default function QuotationDetailsPage() {
   const isAdminRejected = workflowStatus === "admin_rejected";
   const isRejected = isCustomerRejected || isAdminRejected;
 
-  // PDF download is allowed once approved or beyond
-  const isDownloadAllowed =
-    workflowStatus === "approved" ||
-    workflowStatus === "sent" ||
-    workflowStatus === "accepted" ||
-    workflowStatus === "client_rejected";
+  const currentBrand: "SBD" | "SM" =
+    quotation?.companyBrand === "SM" ? "SM" : "SBD";
+  const isAccepted =
+    workflowStatus === "accepted" || lifecycle.isCustomerAccepted;
+
+  const handleBrandChange = async (nextBrand: "SBD" | "SM") => {
+    const targetId = quotation?._id || id;
+    if (
+      !targetId ||
+      currentBrand === nextBrand ||
+      isAccepted ||
+      updateBrandMutation.isPending
+    ) {
+      return;
+    }
+
+    try {
+      const res = await updateBrandMutation.mutateAsync({
+        quotationId: targetId,
+        companyBrand: nextBrand,
+      });
+      toast.success(
+        res?.message ||
+          `Switched quotation to ${
+            nextBrand === "SM" ? "Storage Materials" : "Steel Building Depot"
+          }`,
+      );
+      await refetch();
+      await loadHtmlPreview();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to update company brand"));
+    }
+  };
 
   // Submit for Approval is strictly available when quotation is in draft
   const canSubmit = workflowStatus === "draft";
@@ -288,7 +317,7 @@ export default function QuotationDetailsPage() {
   }, [htmlPreviewUrl, loadHtmlPreview]);
 
   const handleDownloadPdf = async () => {
-    if (!pdfDownloadUrl || !isDownloadAllowed) return;
+    if (!pdfDownloadUrl) return;
     setIsDownloadingPdf(true);
     try {
       const res = await apiClient.get(pdfDownloadUrl, { responseType: "blob" });
@@ -546,17 +575,47 @@ export default function QuotationDetailsPage() {
             </Button>
           )}
 
+          {/* Brand Toggle: Steel Building Depot | Storage Materials */}
+          <div
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            title={
+              isAccepted
+                ? "This quotation was accepted by the customer; its company can no longer be changed"
+                : "Switch quotation company brand"
+            }
+          >
+            {(
+              [
+                { value: "SBD", label: "Steel Building Depot" },
+                { value: "SM", label: "Storage Materials" },
+              ] as const
+            ).map((option) => {
+              const isActive = currentBrand === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={isAccepted || updateBrandMutation.isPending}
+                  onClick={() => handleBrandChange(option.value)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isActive
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Download PDF Button */}
           <Button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={isDownloadingPdf || !isDownloadAllowed}
+            disabled={isDownloadingPdf}
             className="bg-[#2B6CB0] hover:bg-[#2C5282] text-white px-4 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-            title={
-              !isDownloadAllowed
-                ? "PDF download is disabled until the quotation is approved."
-                : "Download PDF file"
-            }
+            title="Download PDF file"
           >
             {isDownloadingPdf ? (
               <Loader2 className="h-4 w-4 animate-spin" />

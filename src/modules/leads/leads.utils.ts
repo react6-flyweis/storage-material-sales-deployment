@@ -1,5 +1,11 @@
 import type { InstallAddress } from "@/types/address.types";
 import { formatInstallAddress } from "@/lib/address";
+import {
+  LEAD_LIFECYCLE_STATUSES,
+  LEAD_LIFECYCLE_TOTAL_STEPS,
+  getLeadLifecycleStepId,
+  type LeadLifecycleStatusValue,
+} from "./lifecycle-statuses";
 
 export const formatLeadCurrency = (value = 0, currency = "USD") =>
   new Intl.NumberFormat("en-US", {
@@ -37,22 +43,18 @@ export const formatLeadDateTime = (value?: string | null) => {
 };
 
 // Total number of progress steps for a lead lifecycle
-export const LEAD_TOTAL_STEPS = 8;
+export const LEAD_TOTAL_STEPS = LEAD_LIFECYCLE_TOTAL_STEPS;
 
-export type LeadStatusType = "initial_contact" | "requirements_gathered" | "proposal_sent" | "negotiation" | "deal_closed" | "payment_done" | "converted_to_po" | "sent_to_admin";
+export type LeadStatusType = LeadLifecycleStatusValue;
 
-const lifecycleStatusLabels: Record<LeadStatusType, string> = {
-  initial_contact: "Initial contact",
-  requirements_gathered: "Requirements gathered",
-  proposal_sent: "Proposal sent",
-  negotiation: "Negotiation",
-  deal_closed: "Deal closed",
-  payment_done: "Payment done",
-  converted_to_po: "Converted to PO",
-  sent_to_admin: "Sent to admin",
-};
+const lifecycleStatusLabels: Record<LeadStatusType, string> =
+  Object.fromEntries(
+    LEAD_LIFECYCLE_STATUSES.map((status) => [status.value, status.label]),
+  ) as Record<LeadStatusType, string>;
 
-export const LEAD_LIFECYCLE_STEPS = Object.values(lifecycleStatusLabels);
+export const LEAD_LIFECYCLE_STEPS = LEAD_LIFECYCLE_STATUSES.map(
+  (status) => status.label,
+);
 
 export const formatLifecycleStatus = (value: string) =>
   lifecycleStatusLabels[value as LeadStatusType] ??
@@ -60,22 +62,8 @@ export const formatLifecycleStatus = (value: string) =>
     .replace(/_/g, " ")
     .replace(/\b\w/g, (character) => character.toUpperCase());
 
-export const getLeadProgress = (status: string) => {
-  const normalized = status.toLowerCase();
-
-  if (normalized.includes("sent_to_admin")) return 8;
-  if (normalized.includes("converted_to_po")) return 7;
-  if (normalized.includes("payment")) return 6;
-  if (normalized.includes("closed")) return 5;
-  if (normalized.includes("negotiation")) return 4;
-  if (normalized.includes("proposal") || normalized.includes("quotation")) {
-    return 3;
-  }
-  if (normalized.includes("requirements")) return 2;
-  if (normalized.includes("initial_contact")) return 1;
-
-  return 1;
-};
+export const getLeadProgress = (status: string) =>
+  getLeadLifecycleStepId(status);
 
 export const getStatusBadgeClassName = (status: string) => {
   const normalized = status.toLowerCase();

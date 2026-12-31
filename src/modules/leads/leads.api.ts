@@ -527,6 +527,7 @@ export type LeadDetailQuotation = {
   internalNotes?: string;
   priorityLevel?: string;
   status: string;
+  companyBrand?: "SM" | "SBD" | null;
   sentAt?: string | null;
   createdAt: string;
   updatedAt: string;

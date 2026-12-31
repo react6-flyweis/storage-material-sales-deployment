@@ -133,6 +133,7 @@ export type QuotationItem = {
   quotation_status?: string | null;
   proposalDate?: string | null;
   companyName?: string | null;
+  companyBrand?: "SM" | "SBD" | null;
   customerName?: string | null;
   customerEmail?: string | null;
   defaultToEmail?: string | null;
@@ -511,6 +512,28 @@ export async function updateQuotationProvider(
   const response = await apiClient.put<CreateQuotationResponse>(
     `/api/quotations/${encodeURIComponent(quotationId)}`,
     payload
+  );
+  return response.data;
+}
+
+export type UpdateQuotationBrandResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    quotationId: string;
+    quoteNumber?: string;
+    companyBrand: "SM" | "SBD";
+    company?: string;
+  };
+};
+
+export async function updateQuotationBrandProvider(
+  quotationId: string,
+  companyBrand: "SM" | "SBD",
+) {
+  const response = await apiClient.patch<UpdateQuotationBrandResponse>(
+    `/api/quotations/${encodeURIComponent(quotationId)}/brand`,
+    { companyBrand },
   );
   return response.data;
 }

@@ -166,6 +166,41 @@ export async function getSalesCustomersProvider(page = 1, limit = 20, search?: s
   return response.data;
 }
 
+export type SalesCustomerLookupItem = {
+  _id: string;
+  customerId: string;
+  firstName?: string;
+  lastName?: string;
+  company?: string;
+  email?: string | null;
+  phone?: SalesCustomerPhone;
+  isActive?: boolean;
+  createdAt?: string;
+  customerName?: string;
+};
+
+export type GetSalesCustomerLookupResponse = {
+  success: boolean;
+  message: string;
+  data: {
+    customers: SalesCustomerLookupItem[];
+    total: number;
+  };
+};
+
+export async function getSalesCustomerLookupProvider(search?: string, limit = 20) {
+  const params: Record<string, string | number> = { limit };
+  if (search && search.trim()) {
+    params.search = search.trim();
+  }
+  const response = await apiClient.get<GetSalesCustomerLookupResponse>(
+    "/api/sales/customers/lookup",
+    { params },
+  );
+
+  return response.data;
+}
+
 export type SalesCustomerFinancials = {
   totalPaid?: number;
   pendingPayment?: number;

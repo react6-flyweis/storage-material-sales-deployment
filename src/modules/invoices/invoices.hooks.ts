@@ -19,12 +19,21 @@ import {
   type SendInvoicePayload,
   type MarkInvoiceSentPayload,
   type UpdateInvoiceBillingPayload,
+  type InvoiceCompanyBrand,
 } from "./invoices.api";
 
-export function useInvoiceBillingDefaultsQuery(leadId?: string) {
+export function useInvoiceBillingDefaultsQuery(
+  leadId?: string,
+  companyBrand?: InvoiceCompanyBrand,
+) {
   return useQuery({
-    queryKey: ["invoices", "billing-defaults", leadId],
-    queryFn: () => getInvoiceBillingDefaultsProvider(leadId),
+    queryKey: [
+      "invoices",
+      "billing-defaults",
+      leadId,
+      companyBrand || "default",
+    ],
+    queryFn: () => getInvoiceBillingDefaultsProvider(leadId, companyBrand),
   });
 }
 
@@ -117,7 +126,7 @@ export function useEditInvoiceMutation() {
       payload,
     }: {
       invoiceId: string;
-      payload: CreateInvoiceDraftPayload;
+      payload: Partial<CreateInvoiceDraftPayload>;
     }) =>
       // lazy import to avoid circular issues if any
       import("./invoices.api").then((m) =>
