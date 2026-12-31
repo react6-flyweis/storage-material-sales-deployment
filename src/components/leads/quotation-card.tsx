@@ -462,15 +462,18 @@ export default function QuotationCard({
     },
     pricing: {
       ...defaultQuotationData.pricing,
-      metrics: {
-        totalCogs: quotation?.basePrice
-          ? `$ ${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : "—",
-        cogsPsf:
-          quotation?.basePrice && (quotation?.sqft || lead?.sqft)
-            ? `$ ${(quotation.basePrice / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
+      metrics: (() => {
+        const areaSqft = Number(quotation?.totalArea) || 0;
+        return {
+          totalCogs: quotation?.basePrice
+            ? `$ ${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
             : "—",
-      },
+          cogsPsf:
+            quotation?.basePrice && areaSqft > 0
+              ? `$ ${(quotation.basePrice / areaSqft).toFixed(2)}`
+              : "—",
+        };
+      })(),
       cogsTable: [
         ...(quotation?.materialCost
           ? [{ description: "Material Cost", amount: `$${quotation.materialCost.toLocaleString()}` }]
@@ -488,47 +491,52 @@ export default function QuotationCard({
             }))
           : []),
       ],
-      pricingSummaryTable: [
-        {
-          description: "Total COGS",
-          rate: "-",
-          psf:
-            quotation?.basePrice && (quotation?.sqft || lead?.sqft)
-              ? `$ ${(quotation.basePrice / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
+      pricingSummaryTable: (() => {
+        const areaSqft = Number(quotation?.totalArea) || 0;
+        return [
+          {
+            description: "Total COGS",
+            rate: "-",
+            psf:
+              quotation?.basePrice && areaSqft > 0
+                ? `$ ${(quotation.basePrice / areaSqft).toFixed(2)}`
+                : "—",
+            amount: quotation?.basePrice
+              ? `$${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : "—",
-          amount: quotation?.basePrice
-            ? `$${quotation.basePrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-            : "—",
-        },
-        {
-          description: "Markup",
-          rate:
-            quotation?.markupPercent
-              ? `${quotation.markupPercent}%`
-              : quotation?.basePrice && quotation?.maxPrice
-              ? `${Math.round(((quotation.maxPrice - quotation.basePrice) / quotation.basePrice) * 100)}%`
+          },
+          {
+            description: "Markup",
+            rate:
+              quotation?.markupPercent
+                ? `${quotation.markupPercent}%`
+                : quotation?.basePrice && quotation?.maxPrice
+                ? `${Math.round(((quotation.maxPrice - quotation.basePrice) / quotation.basePrice) * 100)}%`
+                : "—",
+            psf:
+              quotation?.basePrice && quotation?.maxPrice && areaSqft > 0
+                ? `$ ${((quotation.maxPrice - quotation.basePrice) / areaSqft).toFixed(2)}`
+                : "—",
+            amount:
+              quotation?.basePrice && quotation?.maxPrice
+                ? `$${(quotation.maxPrice - quotation.basePrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                : "—",
+          },
+          {
+            description: "Final Price (Including Markup)",
+            rate: "",
+            psf:
+              quotation?.psf != null
+                ? `$ ${Number(quotation.psf).toFixed(2)}`
+                : quotation?.maxPrice && areaSqft > 0
+                ? `$ ${(quotation.maxPrice / areaSqft).toFixed(2)}`
+                : "—",
+            amount: quotation?.maxPrice
+              ? `$${quotation.maxPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : "—",
-          psf:
-            quotation?.basePrice && quotation?.maxPrice && (quotation?.sqft || lead?.sqft)
-              ? `$ ${((quotation.maxPrice - quotation.basePrice) / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
-              : "—",
-          amount:
-            quotation?.basePrice && quotation?.maxPrice
-              ? `$${(quotation.maxPrice - quotation.basePrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-              : "—",
-        },
-        {
-          description: "Final Price (Including Markup)",
-          rate: "",
-          psf:
-            quotation?.maxPrice && (quotation?.sqft || lead?.sqft)
-              ? `$ ${(quotation.maxPrice / Number(quotation?.sqft || lead?.sqft)).toFixed(2)}`
-              : "—",
-          amount: quotation?.maxPrice
-            ? `$${quotation.maxPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-            : "—",
-        },
-      ],
+          },
+        ];
+      })(),
       footerNote: quotation?.validTill
         ? `All prices are in ${quotation.currency || "USD"} and Valid till ${new Date(quotation.validTill).toLocaleDateString()}.`
         : "—",

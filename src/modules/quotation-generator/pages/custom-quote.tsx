@@ -100,6 +100,10 @@ export default function CustomQuote() {
   const [calcResult, setCalcResult] = useState<CalculationResult | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<{
+    type: "success" | "warning";
+    message: string;
+  } | null>(null);
 
   const isEdit = Boolean(initialQuoteId || customQuoteId);
 
@@ -372,6 +376,24 @@ export default function CustomQuote() {
           profit: updated.profit,
           marginPercent: updated.profPct,
         });
+        const sync = updated.quotationSync;
+        if (sync?.synced) {
+          const qNum = sync.quoteNumber || updated.quoteNumber;
+          setSyncNotice({
+            type: "success",
+            message: qNum
+              ? `Quotation ${qNum} updated and sent back for approval.`
+              : "Linked quotation updated and sent back for approval.",
+          });
+        } else if (sync?.skippedReason === "quotation_not_editable") {
+          setSyncNotice({
+            type: "warning",
+            message:
+              "The linked quotation has already been accepted and was not changed.",
+          });
+        } else {
+          setSyncNotice(null);
+        }
         return updated._id;
       }
       return customQuoteId;
@@ -462,6 +484,18 @@ export default function CustomQuote() {
           </p>
         </div>
       </div>
+
+      {syncNotice && (
+        <div
+          className={
+            syncNotice.type === "warning"
+              ? "rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+              : "rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          }
+        >
+          {syncNotice.message}
+        </div>
+      )}
 
       {/* Card 1: Project Details & Lead Selector */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">

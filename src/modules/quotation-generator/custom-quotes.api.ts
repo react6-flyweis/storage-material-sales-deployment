@@ -50,6 +50,14 @@ export interface CreateCustomQuoteRequest {
   additional?: string;
 }
 
+export interface CustomQuoteQuotationSync {
+  synced?: boolean;
+  skippedReason?: string | null;
+  approvalStatus?: string;
+  quotationId?: string;
+  quoteNumber?: string;
+}
+
 export interface CustomQuoteRecord {
   _id: string;
   leadId?: string;
@@ -79,6 +87,7 @@ export interface CustomQuoteRecord {
   quoteNumber?: string;
   workflowStatus?: string;
   status?: "draft" | "converted" | "archived" | string;
+  quotationSync?: CustomQuoteQuotationSync;
   [key: string]: unknown;
 }
 
@@ -86,6 +95,7 @@ export interface CustomQuoteResponse {
   success: boolean;
   message?: string;
   data: CustomQuoteRecord;
+  quotationSync?: CustomQuoteQuotationSync;
 }
 
 export interface CustomQuotesListResponse {
@@ -159,7 +169,9 @@ export async function updateCustomQuoteProvider(
     `/api/sales/custom-quotes/${encodeURIComponent(id)}`,
     payload
   );
-  return response.data?.data;
+  const record = response.data?.data;
+  const quotationSync = record?.quotationSync || response.data?.quotationSync;
+  return record && quotationSync ? { ...record, quotationSync } : record;
 }
 
 export async function deleteCustomQuoteProvider(
