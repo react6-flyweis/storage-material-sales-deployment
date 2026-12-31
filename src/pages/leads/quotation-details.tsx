@@ -178,13 +178,6 @@ export default function QuotationDetailsPage() {
   const isAdminRejected = workflowStatus === "admin_rejected";
   const isRejected = isCustomerRejected || isAdminRejected;
 
-  // PDF download is allowed once approved or beyond
-  const isDownloadAllowed =
-    workflowStatus === "approved" ||
-    workflowStatus === "sent" ||
-    workflowStatus === "accepted" ||
-    workflowStatus === "client_rejected";
-
   // Submit for Approval is strictly available when quotation is in draft
   const canSubmit = workflowStatus === "draft";
 
@@ -288,7 +281,7 @@ export default function QuotationDetailsPage() {
   }, [htmlPreviewUrl, loadHtmlPreview]);
 
   const handleDownloadPdf = async () => {
-    if (!pdfDownloadUrl || !isDownloadAllowed) return;
+    if (!pdfDownloadUrl) return;
     setIsDownloadingPdf(true);
     try {
       const res = await apiClient.get(pdfDownloadUrl, { responseType: "blob" });
@@ -550,13 +543,9 @@ export default function QuotationDetailsPage() {
           <Button
             type="button"
             onClick={handleDownloadPdf}
-            disabled={isDownloadingPdf || !isDownloadAllowed}
+            disabled={isDownloadingPdf}
             className="bg-[#2B6CB0] hover:bg-[#2C5282] text-white px-4 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-            title={
-              !isDownloadAllowed
-                ? "PDF download is disabled until the quotation is approved."
-                : "Download PDF file"
-            }
+            title="Download PDF file"
           >
             {isDownloadingPdf ? (
               <Loader2 className="h-4 w-4 animate-spin" />

@@ -345,10 +345,6 @@ export function QuotePreviewPage() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!isApproved) {
-      toast.error("Quotation must be approved before generating or printing PDF.");
-      return;
-    }
     setIsDownloadingPdf(true);
     try {
       if (isCustomQuote && customQuoteId) {
@@ -589,21 +585,19 @@ export function QuotePreviewPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          {isApproved && (
-            <Button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={isDownloadingPdf}
-              className="bg-[#2B6CB0] hover:bg-[#2C5282] text-white px-4 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs"
-            >
-              {isDownloadingPdf ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Printer className="h-4 w-4" />
-              )}
-              {isDownloadingPdf ? "Generating PDF..." : "Generate & Print PDF"}
-            </Button>
-          )}
+          <Button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={isDownloadingPdf}
+            className="bg-[#2B6CB0] hover:bg-[#2C5282] text-white px-4 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs"
+          >
+            {isDownloadingPdf ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Printer className="h-4 w-4" />
+            )}
+            {isDownloadingPdf ? "Generating PDF..." : "Generate & Print PDF"}
+          </Button>
           <Button
             type="button"
             onClick={handleSaveToHistory}
