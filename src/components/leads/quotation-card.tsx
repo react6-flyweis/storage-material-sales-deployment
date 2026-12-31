@@ -300,6 +300,7 @@ const materialConfigs = [
 interface ExtendedQuotation extends LeadDetailQuotation {
   clientNotes?: string;
   totalArea?: string | number;
+  psf?: number | null;
   roofLiveLoad?: string;
   deadLoad?: string;
   exposure?: string;
