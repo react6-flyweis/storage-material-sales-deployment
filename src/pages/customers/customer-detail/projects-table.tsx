@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { useSalesCustomerProjectsQuery } from "@/modules/customers/customers.hooks";
 import {
+  LEAD_TOTAL_STEPS,
   formatLeadDate,
   formatLifecycleStatus,
   getLeadProgress,
@@ -67,7 +68,7 @@ function mapProjectToRow(
   const lifecycleStatus = (project.lifecycleStatus ?? "initial_contact") as LeadStatusType
   const status = lifecycleStatus ? formatLifecycleStatus(lifecycleStatus) : "-";
   const progressStep = lifecycleStatus
-    ? Math.min(getLeadProgress(lifecycleStatus), 8)
+    ? Math.min(getLeadProgress(lifecycleStatus), LEAD_TOTAL_STEPS)
     : null;
 
   return {
@@ -81,7 +82,7 @@ function mapProjectToRow(
         : "-",
     startDate: formatLeadDate(project.createdAt),
     stage: status,
-    progress: progressStep ? `Step ${progressStep}/8` : "-",
+    progress: progressStep ? `Step ${progressStep}/${LEAD_TOTAL_STEPS}` : "-",
     status,
     statusClassName: lifecycleStatus
       ? getLeadLifecycleBadgeClassName(lifecycleStatus)

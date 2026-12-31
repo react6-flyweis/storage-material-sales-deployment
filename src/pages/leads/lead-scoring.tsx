@@ -36,6 +36,10 @@ import AutoFollowUpConfigDialog from "@/components/leads/auto-followup-config-di
 import LeadFollowUpDetailDialog from "@/components/leads/lead-followup-detail-dialog";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatInstallAddress } from "@/lib/address";
+import {
+  LEAD_LIFECYCLE_TOTAL_STEPS,
+  getLeadLifecycleStepId,
+} from "@/modules/leads/lifecycle-statuses";
 
 interface LeadRow {
   id: string;
@@ -166,20 +170,22 @@ export default function LeadScoring() {
   };
 
   const renderProgressDots = (progress: number) => {
+    const totalSteps = LEAD_LIFECYCLE_TOTAL_STEPS;
+    const clampedStep = Math.max(1, Math.min(totalSteps, progress));
     return (
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-1">
-          {[...Array(4)].map((_, i) => (
+          {Array.from({ length: totalSteps }).map((_, i) => (
             <div
               key={i}
               className={`w-2 h-2 rounded-full ${
-                i < progress ? "bg-[#10b981]" : "bg-gray-300"
+                i < clampedStep ? "bg-[#10b981]" : "bg-gray-300"
               }`}
             />
           ))}
         </div>
         <span className="text-[11px] font-medium text-blue-600">
-          Step {progress}/7
+          Step {clampedStep}/{totalSteps}
         </span>
       </div>
     );
@@ -215,7 +221,7 @@ export default function LeadScoring() {
         leadId: lead.jobId || (lead._id ? `${lead._id.slice(0, 8)}...` : "N/A"),
         projectName: lead.projectName,
         location: formatInstallAddress(lead.installAddress, lead.location),
-        progress: temp === "hot" ? 4 : temp === "warm" ? 3 : 2,
+        progress: getLeadLifecycleStepId(lead.lifecycleStatus),
         lifecycleStatus: lead.lifecycleStatus || "initial_contact",
         quoteValue: lead.quoteValue ?? 0,
         score: lead.leadScoring?.score ?? lead.score ?? 50,

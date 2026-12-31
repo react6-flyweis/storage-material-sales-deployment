@@ -1,16 +1,16 @@
 import { CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import {
-  LEAD_LIFECYCLE_STEPS,
-  getLeadLifecycleStepId,
+  getLeadLifecycleProgress,
   getLeadLifecycleStatusLabel,
 } from "@/modules/leads/lifecycle-statuses";
 import type { LeadDetailLead } from "src/modules/leads/leads.api";
 
-const progressSteps = LEAD_LIFECYCLE_STEPS;
-
 export default function TimelineCard({ lead }: { lead: LeadDetailLead }) {
-  const progress = getLeadLifecycleStepId(lead.lifecycleStatus ?? "");
+  const { currentStep, totalSteps, steps } = getLeadLifecycleProgress(
+    lead.lifecycleStatus,
+  );
+
   return (
     <Card data-tour="lead-timeline-card" className="flex flex-col gap-6 p-6">
       <div>
@@ -23,12 +23,9 @@ export default function TimelineCard({ lead }: { lead: LeadDetailLead }) {
       <h4 className="text-sm font-medium text-gray-900">Progress Steps</h4>
       <div className="">
         <div className="space-y-3">
-          {progressSteps.map((step) => {
-            const idx = step.id;
-            const progress = getLeadLifecycleStepId(lead.lifecycleStatus ?? "");
-            const completed = idx <= progress;
-            const isCurrent =
-              idx === progress + 1 && progress < progressSteps.length;
+          {steps.map((step) => {
+            const completed = step.id < currentStep;
+            const isCurrent = step.id === currentStep;
             return (
               <div
                 key={step.value}
@@ -47,7 +44,7 @@ export default function TimelineCard({ lead }: { lead: LeadDetailLead }) {
                     {completed ? (
                       <CheckCircle className="h-4 w-4" />
                     ) : (
-                      <span className="text-sm">{idx}</span>
+                      <span className="text-sm">{step.id}</span>
                     )}
                   </div>
                   <div>
@@ -75,14 +72,7 @@ export default function TimelineCard({ lead }: { lead: LeadDetailLead }) {
           })}
         </div>
         <div className="mt-2 pt-2 text-xs text-gray-500 border-t">
-          {(() => {
-            const completedCount = Math.max(0, progress);
-            const currentIndex =
-              completedCount >= progressSteps.length
-                ? progressSteps.length
-                : completedCount + 1;
-            return `Progress: Step ${currentIndex} of ${progressSteps.length}`;
-          })()}
+          {`Progress: Step ${currentStep} of ${totalSteps}`}
         </div>
       </div>
     </Card>

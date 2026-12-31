@@ -15,8 +15,9 @@ export default function ProgressDots({
   const progressNumber =
     typeof progress === "number" ? progress : getLeadProgress(rawStatus ?? "");
 
-  const filled = Math.ceil(progressNumber / 2);
-  const stepText = `Step ${Math.min(progressNumber, 8)}/8`;
+  const clampedProgress = Math.min(Math.max(progressNumber, 1), LEAD_TOTAL_STEPS);
+  const filled = Math.ceil(clampedProgress / 2);
+  const stepText = `Step ${clampedProgress}/${LEAD_TOTAL_STEPS}`;
 
   return (
     <div className="flex flex-col gap-1">
