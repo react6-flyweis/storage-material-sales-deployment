@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import {
   createQuotationProvider,
+  updateQuotationBrandProvider,
   convertEstimateToQuotationProvider,
   convertCustomQuoteToQuotationProvider,
   getQuotationByIdProvider,
@@ -125,6 +126,28 @@ export function useCreateQuotationMutation() {
       }
 
       void queryClient.invalidateQueries({ queryKey: ["sales", "quotations"] });
+    },
+  });
+}
+
+export function useUpdateQuotationBrandMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      quotationId,
+      companyBrand,
+    }: {
+      quotationId: string;
+      companyBrand: "SM" | "SBD";
+    }) => updateQuotationBrandProvider(quotationId, companyBrand),
+    onSuccess: (_, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["sales", "quotation", variables.quotationId],
+      });
+      void queryClient.invalidateQueries({ queryKey: ["sales", "quotations"] });
+      void queryClient.invalidateQueries({ queryKey: ["sales", "estimates"] });
+      void queryClient.invalidateQueries({ queryKey: ["sales", "custom-quotes"] });
     },
   });
 }

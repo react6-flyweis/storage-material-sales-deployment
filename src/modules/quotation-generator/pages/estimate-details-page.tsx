@@ -614,6 +614,8 @@ export function EstimateDetailPage() {
               </Button>
             )}
 
+          {/* TODO: Add Steel Building Depot | Storage Materials brand toggle here when effectiveQuotationId is present (PATCH /api/quotations/:quotationId/brand) once confirmed */}
+
           {/* Generate & Print PDF */}
           <Button
             type="button"

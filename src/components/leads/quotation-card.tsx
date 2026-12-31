@@ -653,12 +653,23 @@ export default function QuotationCard({
         {/* Inner Border (Rectangle 1) - inset by 1.5% */}
         <div className="absolute inset-[1.5%] border border-[rgba(105,105,105,0.3)] pointer-events-none z-30" />
 
-        {/* Logo (logo.57fddbf7 1) */}
-        <img
-          src={steelLogo}
-          alt="Steel Building Depot Logo"
-          className="absolute left-[6%] top-[6%] w-[38%] max-w-70 object-contain z-10"
-        />
+        {/* Logo */}
+        {quotation?.companyBrand === "SM" ? (
+          <div className="absolute left-[6%] top-[6%] z-10 flex flex-col">
+            <span className="text-xl md:text-2xl font-black tracking-tight text-[#04296B] uppercase leading-none">
+              Storage Materials
+            </span>
+            <span className="text-[11px] font-semibold tracking-widest text-slate-500 uppercase mt-1">
+              Steel Investments LLC
+            </span>
+          </div>
+        ) : (
+          <img
+            src={steelLogo}
+            alt="Steel Building Depot Logo"
+            className="absolute left-[6%] top-[6%] w-[38%] max-w-70 object-contain z-10"
+          />
+        )}
 
         {/* Left Side Content Container */}
         <div className="absolute left-[6.5%] top-[20%] w-[38%] h-[68%] flex flex-col justify-between z-10">

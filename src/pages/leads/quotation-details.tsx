@@ -16,6 +16,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import {
   useQuotationQuery,
   useSubmitQuotationForApprovalMutation,
+  useUpdateQuotationBrandMutation,
 } from "@/modules/quotations/quotations.hooks";
 import { useLeadDetailQuery } from "@/modules/leads/leads.hooks";
 import { SubmitApprovalModal } from "@/modules/quotation-generator/components/submit-approval-modal";
@@ -53,6 +54,7 @@ export default function QuotationDetailsPage() {
     useLoadEstimateToEditor();
 
   const submitApprovalMutation = useSubmitQuotationForApprovalMutation();
+  const updateBrandMutation = useUpdateQuotationBrandMutation();
 
   // Fetch quotation details with includeEstimate=true and includeDocuments=true
   const {
@@ -177,6 +179,40 @@ export default function QuotationDetailsPage() {
   const isCustomerRejected = workflowStatus === "client_rejected";
   const isAdminRejected = workflowStatus === "admin_rejected";
   const isRejected = isCustomerRejected || isAdminRejected;
+
+  const currentBrand: "SBD" | "SM" =
+    quotation?.companyBrand === "SM" ? "SM" : "SBD";
+  const isAccepted =
+    workflowStatus === "accepted" || lifecycle.isCustomerAccepted;
+
+  const handleBrandChange = async (nextBrand: "SBD" | "SM") => {
+    const targetId = quotation?._id || id;
+    if (
+      !targetId ||
+      currentBrand === nextBrand ||
+      isAccepted ||
+      updateBrandMutation.isPending
+    ) {
+      return;
+    }
+
+    try {
+      const res = await updateBrandMutation.mutateAsync({
+        quotationId: targetId,
+        companyBrand: nextBrand,
+      });
+      toast.success(
+        res?.message ||
+          `Switched quotation to ${
+            nextBrand === "SM" ? "Storage Materials" : "Steel Building Depot"
+          }`,
+      );
+      await refetch();
+      await loadHtmlPreview();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to update company brand"));
+    }
+  };
 
   // Submit for Approval is strictly available when quotation is in draft
   const canSubmit = workflowStatus === "draft";
@@ -538,6 +574,40 @@ export default function QuotationDetailsPage() {
               Source Estimate
             </Button>
           )}
+
+          {/* Brand Toggle: Steel Building Depot | Storage Materials */}
+          <div
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            title={
+              isAccepted
+                ? "This quotation was accepted by the customer; its company can no longer be changed"
+                : "Switch quotation company brand"
+            }
+          >
+            {(
+              [
+                { value: "SBD", label: "Steel Building Depot" },
+                { value: "SM", label: "Storage Materials" },
+              ] as const
+            ).map((option) => {
+              const isActive = currentBrand === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={isAccepted || updateBrandMutation.isPending}
+                  onClick={() => handleBrandChange(option.value)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isActive
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Download PDF Button */}
           <Button
