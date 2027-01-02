@@ -8,6 +8,7 @@ import {
   formatLeadDateTime,
 } from "@/modules/leads/leads.utils";
 import { useInvoicesQuery, useInvoiceStatsQuery } from "@/modules/invoices/invoices.hooks";
+import Pagination from "@/components/Pagination";
 import { WorkflowStatusBadge } from "@/components/invoice/approval-modals";
 import { SendInvoiceModal } from "@/components/invoice/send-invoice-modal";
 
@@ -39,11 +40,22 @@ type PaymentInvoiceItem = {
 
 export default function PaymentsCard({ leadId, leadDbId, paymentsData }: Props) {
   const [selectedInvoiceForSend, setSelectedInvoiceForSend] = useState<PaymentInvoiceItem | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [prevLeadDbId, setPrevLeadDbId] = useState(leadDbId);
+
+  if (prevLeadDbId !== leadDbId) {
+    setPrevLeadDbId(leadDbId);
+    setPage(1);
+  }
 
   const { data: invoicesResponse } = useInvoicesQuery({
     leadId: leadDbId,
-    limit: 100,
+    page,
+    limit,
   });
+
+  const totalInvoices = invoicesResponse?.data?.total ?? 0;
 
   const { data: stats } = useInvoiceStatsQuery({ leadId: leadDbId });
 
@@ -207,6 +219,18 @@ export default function PaymentsCard({ leadId, leadDbId, paymentsData }: Props) 
                 )}
               </tbody>
             </table>
+            {invoicesResponse?.data && totalInvoices > 0 && (
+              <Pagination
+                totalItems={totalInvoices}
+                currentPage={page}
+                rowsPerPage={limit}
+                onPageChange={setPage}
+                onRowsPerPageChange={(newLimit) => {
+                  setLimit(newLimit);
+                  setPage(1);
+                }}
+              />
+            )}
           </div>
         </div>
       </Card>

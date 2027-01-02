@@ -160,7 +160,7 @@ export default function CustomQuote() {
         setLocation(lookupItem.location);
       }
 
-      let bSize = lookupItem.buildingType || "";
+      let bSize = "";
       const rawLookup = lookupItem as unknown as Record<string, unknown>;
       if (rawLookup.width && rawLookup.length && rawLookup.height) {
         bSize = `${rawLookup.width}x${rawLookup.length}x${rawLookup.height}`;
@@ -192,7 +192,7 @@ export default function CustomQuote() {
         setLocation(lookupItem.location);
       }
 
-      let bSize = lookupItem.buildingType || "";
+      let bSize = "";
       const rawLookup = lookupItem as unknown as Record<string, unknown>;
       if (rawLookup.width && rawLookup.length && rawLookup.height) {
         bSize = `${rawLookup.width}x${rawLookup.length}x${rawLookup.height}`;
@@ -237,7 +237,7 @@ export default function CustomQuote() {
     }
 
     const rawLead = lead as unknown as Record<string, unknown> | undefined;
-    let bSize = lead?.buildingType || lookupItem?.buildingType || "";
+    let bSize = "";
     if (rawLead?.width && rawLead?.length && rawLead?.height) {
       bSize = `${rawLead.width}x${rawLead.length}x${rawLead.height}`;
     } else if (rawLead?.width && rawLead?.length) {

@@ -465,7 +465,13 @@ export default function LeadScoring() {
               <label className="text-sm font-medium text-gray-700">
                 Status
               </label>
-              <Select value={status} onValueChange={setStatus}>
+              <Select
+                value={status}
+                onValueChange={(val) => {
+                  setStatus(val);
+                  setPage(1);
+                }}
+              >
                 <SelectTrigger className="bg-white min-w-40">
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
@@ -486,7 +492,10 @@ export default function LeadScoring() {
               <Input
                 type="text"
                 value={client}
-                onChange={(e) => setClient(e.target.value)}
+                onChange={(e) => {
+                  setClient(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search client..."
                 className="bg-white"
               />
@@ -497,7 +506,13 @@ export default function LeadScoring() {
               <label className="text-sm font-medium text-gray-700">
                 Activity
               </label>
-              <Select value={activity} onValueChange={setActivity}>
+              <Select
+                value={activity}
+                onValueChange={(val) => {
+                  setActivity(val);
+                  setPage(1);
+                }}
+              >
                 <SelectTrigger className="bg-white min-w-40">
                   <SelectValue placeholder="All Activity" />
                 </SelectTrigger>
@@ -742,7 +757,7 @@ export default function LeadScoring() {
             </TableBody>
           </Table>
 
-          {totalLeadsCount > limit ? (
+          {totalLeadsCount > 0 ? (
             <div className="p-4 border-t border-gray-100">
               <Pagination
                 totalItems={totalLeadsCount}

@@ -95,6 +95,13 @@ export default function LeadTemperatureTransitionsPanel({
   const [selectedKey, setSelectedKey] = useState<TransitionKey | null>(null);
   const [page, setPage] = useState(1);
   const limit = 10;
+  const dateKey = `${startDate ?? ""}-${endDate ?? ""}`;
+  const [prevDateKey, setPrevDateKey] = useState(dateKey);
+
+  if (prevDateKey !== dateKey) {
+    setPrevDateKey(dateKey);
+    setPage(1);
+  }
 
   const isFilterActive = Boolean(startDate || endDate);
 
