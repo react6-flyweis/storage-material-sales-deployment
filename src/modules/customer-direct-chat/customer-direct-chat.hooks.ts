@@ -1,10 +1,17 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   getCustomerDirectConversations,
   getCustomerDirectMessages,
+  getCustomerDirectMessagesPage,
   sendCustomerDirectMessage,
   type GetCustomerConversationsParams,
   type GetCustomerMessagesParams,
+  type CustomerDirectMessagesPage,
 } from "./customer-direct-chat.api";
 import type {
   CustomerDirectConversation,
@@ -17,6 +24,8 @@ export const customerDirectChatQueryKeys = {
     ["customer-direct-chat", "conversations", params] as const,
   messages: (customerId: string, params?: GetCustomerMessagesParams) =>
     ["customer-direct-chat", "messages", customerId, params] as const,
+  messagesInfinite: (customerId: string, limit = 50) =>
+    ["customer-direct-chat", "messages", customerId, "infinite", limit] as const,
 };
 
 export function useCustomerDirectConversationsQuery(
@@ -43,6 +52,25 @@ export function useCustomerDirectMessagesQuery(
   });
 }
 
+export function useInfiniteCustomerDirectMessagesQuery(
+  customerId: string,
+  options?: { limit?: number; enabled?: boolean }
+) {
+  const limit = options?.limit ?? 50;
+  return useInfiniteQuery<CustomerDirectMessagesPage>({
+    queryKey: customerDirectChatQueryKeys.messagesInfinite(customerId, limit),
+    queryFn: ({ pageParam }) =>
+      getCustomerDirectMessagesPage(customerId, {
+        page: Number(pageParam ?? 1),
+        limit,
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore ? lastPage.page + 1 : undefined,
+    enabled: Boolean(customerId) && options?.enabled !== false,
+  });
+}
+
 export function useSendCustomerDirectMessageMutation() {
   const queryClient = useQueryClient();
 
@@ -56,7 +84,7 @@ export function useSendCustomerDirectMessageMutation() {
     }) => sendCustomerDirectMessage(customerId, content),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
-        queryKey: customerDirectChatQueryKeys.messages(variables.customerId),
+        queryKey: ["customer-direct-chat", "messages", variables.customerId],
       });
       queryClient.invalidateQueries({
         queryKey: customerDirectChatQueryKeys.conversations(),

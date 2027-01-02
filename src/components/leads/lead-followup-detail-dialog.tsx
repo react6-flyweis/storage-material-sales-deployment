@@ -51,6 +51,13 @@ export default function LeadFollowUpDetailDialog({
 }: LeadFollowUpDetailDialogProps) {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
+  const dialogKey = `${open}-${leadId ?? ""}-${kind}`;
+  const [prevDialogKey, setPrevDialogKey] = useState(dialogKey);
+
+  if (prevDialogKey !== dialogKey) {
+    setPrevDialogKey(dialogKey);
+    setPage(1);
+  }
 
   const { data: response, isLoading } = useFollowUpActivityDetailQuery(
     leadId || "",
@@ -393,7 +400,7 @@ export default function LeadFollowUpDetailDialog({
               </Table>
             </div>
 
-            {totalHistory > limit && (
+            {totalHistory > 0 && (
               <div className="p-3 border-t border-gray-100 bg-white">
                 <Pagination
                   currentPage={page}

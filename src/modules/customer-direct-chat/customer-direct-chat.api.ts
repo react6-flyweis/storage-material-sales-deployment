@@ -17,6 +17,14 @@ export interface GetCustomerMessagesParams {
   limit?: number;
 }
 
+export interface CustomerDirectMessagesPage {
+  messages: CustomerDirectMessage[];
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+}
+
 export async function getCustomerDirectConversations(
   params?: GetCustomerConversationsParams
 ): Promise<CustomerDirectConversation[]> {
@@ -42,29 +50,64 @@ export async function getCustomerDirectConversations(
   return [];
 }
 
-export async function getCustomerDirectMessages(
+export async function getCustomerDirectMessagesPage(
   customerId: string,
   params?: GetCustomerMessagesParams
-): Promise<CustomerDirectMessage[]> {
-  if (!customerId) return [];
+): Promise<CustomerDirectMessagesPage> {
+  const page = params?.page ?? 1;
+  const limit = params?.limit ?? 50;
+
+  if (!customerId) {
+    return { messages: [], total: 0, page, limit, hasMore: false };
+  }
 
   const query = new URLSearchParams();
-  query.append("page", String(params?.page ?? 1));
-  query.append("limit", String(params?.limit ?? 50));
+  query.append("page", String(page));
+  query.append("limit", String(limit));
 
   const url = `/api/sales/customer-direct-chat/${encodeURIComponent(customerId)}/messages?${query.toString()}`;
   const response = await apiClient.get<CustomerDirectMessagesResponse>(url);
   const data = response.data;
 
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data?.messages)) return data.messages;
-  if (data?.data && "messages" in data.data && Array.isArray(data.data.messages)) {
-    return data.data.messages;
+  let messages: CustomerDirectMessage[] = [];
+  let total: number | undefined;
+  let respPage = page;
+  let respLimit = limit;
+
+  if (Array.isArray(data)) {
+    messages = data;
+  } else if (Array.isArray(data?.messages)) {
+    messages = data.messages;
+  } else if (data?.data && !Array.isArray(data.data) && "messages" in data.data) {
+    messages = Array.isArray(data.data.messages) ? data.data.messages : [];
+    total = data.data.total;
+    respPage = data.data.page ?? page;
+    respLimit = data.data.limit ?? limit;
+  } else if (data?.data && Array.isArray(data.data)) {
+    messages = data.data;
   }
-  if (data?.data && Array.isArray(data.data)) {
-    return data.data;
-  }
-  return [];
+
+  const resolvedTotal = total ?? messages.length;
+  const hasMore =
+    total !== undefined
+      ? respPage * respLimit < total
+      : messages.length >= respLimit;
+
+  return {
+    messages,
+    total: resolvedTotal,
+    page: respPage,
+    limit: respLimit,
+    hasMore,
+  };
+}
+
+export async function getCustomerDirectMessages(
+  customerId: string,
+  params?: GetCustomerMessagesParams
+): Promise<CustomerDirectMessage[]> {
+  const result = await getCustomerDirectMessagesPage(customerId, params);
+  return result.messages;
 }
 
 export async function sendCustomerDirectMessage(

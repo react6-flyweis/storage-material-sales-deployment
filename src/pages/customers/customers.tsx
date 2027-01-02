@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import FilterTabs, { type Period } from "@/components/FilterTabs";
+import Pagination from "@/components/Pagination";
 import { cn } from "@/lib/utils";
 import { Link } from "react-router";
 import { useCustomerStatsQuery } from "@/lib/metrics";
@@ -53,8 +54,8 @@ export default function CustomersPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [period, setPeriod] = useState<Period>();
-  const [page] = useState(1);
-  const [limit] = useState(20);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
 
   const isFilterApplied = searchQuery !== "" || statusFilter !== "all" || period !== undefined;
 
@@ -62,11 +63,13 @@ export default function CustomersPage() {
     setSearchQuery("");
     setStatusFilter("all");
     setPeriod(undefined);
+    setPage(1);
   };
 
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(searchQuery);
+      setPage(1);
     }, 300);
     return () => clearTimeout(handler);
   }, [searchQuery]);
@@ -192,7 +195,13 @@ export default function CustomersPage() {
                   Clear Filters
                 </Button>
               )}
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => {
+                  setStatusFilter(value);
+                  setPage(1);
+                }}
+              >
                 <SelectTrigger className="w-full bg-white lg:w-48">
                   <SelectValue placeholder="All Status" />
                 </SelectTrigger>
@@ -207,8 +216,9 @@ export default function CustomersPage() {
           </div>
         </div>
 
-        <div data-tour="customers-table" className="overflow-x-auto rounded bg-white">
-          <Table>
+        <div data-tour="customers-table" className="rounded bg-white">
+          <div className="overflow-x-auto">
+            <Table>
             <TableHeader>
               <TableRow className="border-0 bg-[#fbfbfd] hover:bg-[#fbfbfd]">
                 <TableHead className="">Customer ID</TableHead>
@@ -313,6 +323,17 @@ export default function CustomersPage() {
               )}
             </TableBody>
           </Table>
+          </div>
+          <Pagination
+            totalItems={salesData?.data?.total ?? 0}
+            currentPage={page}
+            rowsPerPage={limit}
+            onPageChange={setPage}
+            onRowsPerPageChange={(rows) => {
+              setLimit(rows);
+              setPage(1);
+            }}
+          />
         </div>
       </div>
     </>

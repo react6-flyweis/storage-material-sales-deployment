@@ -368,7 +368,7 @@ export default function StorageQuotePage() {
       if (lookupItem.location) setCustomerAddress(lookupItem.location);
       if (lookupItem.jobId) setJobNumber(lookupItem.jobId);
 
-      let bSize = lookupItem.buildingType || "";
+      let bSize = "";
       if (lookupItem.width && lookupItem.length && lookupItem.height) {
         bSize = `${lookupItem.width}x${lookupItem.length}x${lookupItem.height}`;
       } else if (lookupItem.width && lookupItem.length) {
@@ -409,7 +409,7 @@ export default function StorageQuotePage() {
       lookupItem?.projectName ||
       "";
 
-    let bSize = lead?.buildingType || lookupItem?.buildingType || "";
+    let bSize = "";
     if (lead?.width && lead?.length && lead?.height) {
       bSize = `${lead.width}x${lead.length}x${lead.height}`;
     } else if (lead?.width && lead?.length) {

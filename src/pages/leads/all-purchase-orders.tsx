@@ -21,6 +21,7 @@ const formatCurrency = (value: number) =>
   }).format(value);
 
 import { usePurchaseOrdersQuery } from "@/modules/purchase-orders/purchase-orders.hooks";
+import Pagination from "@/components/Pagination";
 import TitleSubtitle from "@/components/TitleSubtitle";
 import { getLeadProjectName } from "@/modules/leads/leads.utils";
 import { formatBusinessUnit } from "@/modules/leads/business-unit";
@@ -48,8 +49,8 @@ export default function AllPurchaseOrdersPage() {
   const navigate = useNavigate();
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
 
-  const page = 1;
-  const limit = 20;
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
   const { data, isLoading } = usePurchaseOrdersQuery(page, limit);
 
   const purchaseOrders = useMemo(() => {
@@ -263,6 +264,22 @@ export default function AllPurchaseOrdersPage() {
               </TableBody>
             )}
           </Table>
+          {!isLoading && totalCount > 0 && (
+            <Pagination
+              totalItems={totalCount}
+              currentPage={page}
+              rowsPerPage={limit}
+              onPageChange={(newPage) => {
+                setPage(newPage);
+                setSelectedOrderIds([]);
+              }}
+              onRowsPerPageChange={(newLimit) => {
+                setLimit(newLimit);
+                setPage(1);
+                setSelectedOrderIds([]);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

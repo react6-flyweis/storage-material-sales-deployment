@@ -6,14 +6,14 @@ import { useSocket } from "@/context/useSocket";
 import {
   useChatUsersQuery,
   useChatConversationsQuery,
-  useDirectMessagesQuery,
-  useGroupMessagesQuery,
+  useInfiniteDirectMessagesQuery,
+  useInfiniteGroupMessagesQuery,
   useGroupDetailsQuery,
   chatQueryKeys,
 } from "@/modules/team-chat/team-chat.hooks";
 import {
   useCustomerDirectConversationsQuery,
-  useCustomerDirectMessagesQuery,
+  useInfiniteCustomerDirectMessagesQuery,
   useSendCustomerDirectMessageMutation,
   customerDirectChatQueryKeys,
 } from "@/modules/customer-direct-chat/customer-direct-chat.hooks";
@@ -144,8 +144,10 @@ export const CommunicationView: React.FC = () => {
   const {
     data: directHistoryData,
     isLoading: isLoadingDirectHistory,
-  } = useDirectMessagesQuery(activeChat?.id || "", {
-    page: 1,
+    hasNextPage: hasMoreDirectMessages,
+    isFetchingNextPage: isFetchingMoreDirectMessages,
+    fetchNextPage: fetchMoreDirectMessages,
+  } = useInfiniteDirectMessagesQuery(activeChat?.id || "", {
     limit: 50,
     enabled: isDirectActive,
   });
@@ -153,8 +155,10 @@ export const CommunicationView: React.FC = () => {
   const {
     data: groupHistoryData,
     isLoading: isLoadingGroupHistory,
-  } = useGroupMessagesQuery(activeChat?.id || "", {
-    page: 1,
+    hasNextPage: hasMoreGroupMessages,
+    isFetchingNextPage: isFetchingMoreGroupMessages,
+    fetchNextPage: fetchMoreGroupMessages,
+  } = useInfiniteGroupMessagesQuery(activeChat?.id || "", {
     limit: 50,
     enabled: isGroupActive,
   });
@@ -162,10 +166,12 @@ export const CommunicationView: React.FC = () => {
   const {
     data: customerMessagesData,
     isLoading: isLoadingCustomerHistory,
-  } = useCustomerDirectMessagesQuery(
+    hasNextPage: hasMoreCustomerMessages,
+    isFetchingNextPage: isFetchingMoreCustomerMessages,
+    fetchNextPage: fetchMoreCustomerMessages,
+  } = useInfiniteCustomerDirectMessagesQuery(
     isCustomerActive ? activeChat.id : "",
-    { page: 1, limit: 50 },
-    { enabled: isCustomerActive }
+    { limit: 50, enabled: isCustomerActive }
   );
 
   const {
@@ -177,11 +183,12 @@ export const CommunicationView: React.FC = () => {
   const displayedMessages = useMemo(() => {
     let history: TeamMessage[] = [];
     if (isDirectActive) {
-      history = directHistoryData?.messages || [];
+      history = directHistoryData?.pages.flatMap((p) => p.messages) || [];
     } else if (isGroupActive) {
-      history = groupHistoryData?.messages || [];
+      history = groupHistoryData?.pages.flatMap((p) => p.messages) || [];
     } else if (isCustomerActive) {
-      history = (customerMessagesData || []).map((m): TeamMessage => {
+      const customerPages = customerMessagesData?.pages.flatMap((p) => p.messages) || [];
+      history = customerPages.map((m): TeamMessage => {
         const isMsgFromMe = Boolean(
           (m.senderId && currentUser?._id && m.senderId === currentUser._id) ||
           (m.senderName &&
@@ -267,7 +274,9 @@ export const CommunicationView: React.FC = () => {
     currentUser?.role,
   ]);
 
-  // Auto scroll to bottom
+  const lastMessageId = displayedMessages[displayedMessages.length - 1]?._id;
+
+  // Auto scroll to bottom on chat switch or when a new message arrives at the bottom
   const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
     messagesEndRef.current?.scrollIntoView({ behavior });
   };
@@ -277,8 +286,36 @@ export const CommunicationView: React.FC = () => {
   }, [activeChat?.id]);
 
   useEffect(() => {
-    scrollToBottom("smooth");
-  }, [displayedMessages]);
+    if (lastMessageId) {
+      scrollToBottom("smooth");
+    }
+  }, [lastMessageId]);
+
+  const hasOlderMessages = isDirectActive
+    ? Boolean(hasMoreDirectMessages)
+    : isGroupActive
+      ? Boolean(hasMoreGroupMessages)
+      : isCustomerActive
+        ? Boolean(hasMoreCustomerMessages)
+        : false;
+
+  const isLoadingOlderMessages = isDirectActive
+    ? isFetchingMoreDirectMessages
+    : isGroupActive
+      ? isFetchingMoreGroupMessages
+      : isCustomerActive
+        ? isFetchingMoreCustomerMessages
+        : false;
+
+  const handleLoadOlderMessages = () => {
+    if (isDirectActive) {
+      void fetchMoreDirectMessages();
+    } else if (isGroupActive) {
+      void fetchMoreGroupMessages();
+    } else if (isCustomerActive) {
+      void fetchMoreCustomerMessages();
+    }
+  };
 
   // Join / Leave channel lifecycle
   useEffect(() => {
@@ -737,6 +774,9 @@ export const CommunicationView: React.FC = () => {
               messagesEndRef={messagesEndRef}
               chatType={activeChat.type}
               groupMembers={isGroupActive ? groupDetails?.members : undefined}
+              hasOlderMessages={hasOlderMessages}
+              isLoadingOlderMessages={isLoadingOlderMessages}
+              onLoadOlderMessages={handleLoadOlderMessages}
             />
 
             <ChatInputBar

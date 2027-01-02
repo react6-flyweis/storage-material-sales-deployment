@@ -96,6 +96,12 @@ export default function ProjectsTable({ customerId, customerFirstName }: Props) 
   const [businessUnitFilter, setBusinessUnitFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [prevCustomerId, setPrevCustomerId] = useState(customerId);
+
+  if (prevCustomerId !== customerId) {
+    setPrevCustomerId(customerId);
+    setCurrentPage(1);
+  }
 
   const {
     data: projectsResponse,
@@ -136,16 +142,10 @@ export default function ProjectsTable({ customerId, customerFirstName }: Props) 
     });
   }, [projectRows, searchTerm]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredProjects.length / rowsPerPage),
-  );
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const startIndex = (safeCurrentPage - 1) * rowsPerPage;
-  const visibleProjects = filteredProjects.slice(
-    startIndex,
-    startIndex + rowsPerPage,
-  );
+  const totalItems = searchTerm.trim()
+    ? filteredProjects.length
+    : (projectsResponse?.data.total ?? filteredProjects.length);
+  const visibleProjects = filteredProjects;
 
   return (
     <div className="space-y-4">
@@ -339,8 +339,8 @@ export default function ProjectsTable({ customerId, customerFirstName }: Props) 
 
       <div className="bg-white rounded">
         <Pagination
-          totalItems={filteredProjects.length}
-          currentPage={safeCurrentPage}
+          totalItems={totalItems}
+          currentPage={currentPage}
           rowsPerPage={rowsPerPage}
           onPageChange={setCurrentPage}
           onRowsPerPageChange={(rows) => {

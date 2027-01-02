@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCommunicationTimelineQuery } from "@/modules/followups/followups.hooks";
+import Pagination from "@/components/Pagination";
 
 interface CommunicationItem {
   id: string;
@@ -80,11 +81,15 @@ export default function LeadCommunicationTimeline() {
   const [dateTo, setDateTo] = useState("");
   const [activityType, setActivityType] = useState("all");
   const [searchClient, setSearchClient] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
 
   const { data, isLoading, isError, refetch } = useCommunicationTimelineQuery(
-    1,
-    20,
+    page,
+    limit,
   );
+
+  const totalItems = data?.data.total ?? 0;
 
   const communicationItems = useMemo<CommunicationItem[]>(() => {
     const entries = data?.data.entries ?? [];
@@ -307,6 +312,21 @@ export default function LeadCommunicationTimeline() {
             ))
           )}
         </div>
+
+        {!isInitialLoading && !isError && totalItems > 0 && (
+          <div className="mt-6 bg-white rounded-md shadow-sm">
+            <Pagination
+              totalItems={totalItems}
+              currentPage={page}
+              rowsPerPage={limit}
+              onPageChange={setPage}
+              onRowsPerPageChange={(newLimit) => {
+                setLimit(newLimit);
+                setPage(1);
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
